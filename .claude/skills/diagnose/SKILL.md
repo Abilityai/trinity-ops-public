@@ -76,6 +76,19 @@ source .env
 # v1.0.0: SUB-003 walking subscriptions (#3470 — 'image predates it' = old agent image),
 # completed_at clamps (#3589)
 ./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep -E '\[#3470\]|\[#3589\]' | tail -10; true"
+# Post-1.0.0 dev (unreleased) — harmless on v1.0.0 (no matches):
+#   #4175 SQLite refusal; ent#873 proxy config refusals; ent#1001 routing-env pin failures;
+#   #3886 Node-24 npx cache drops; #4257 queue stalls; ent#1108/ent#1102 wakes; ent#529 skills-source moves
+./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep -E 'Refusing to start|TRUSTED_PROXIES entry|TRINITY_PROXY_PREFIX|\[#4257\] queue head blocked|operator-resume: re-dispatched|caller_wake|followed the bundled pin|Deactivated .* MCP key' | tail -10; true"
+./scripts/run.sh "for c in \$(sudo docker ps --format '{{.Names}}' | grep '^agent-'); do sudo docker logs \$c 2>&1 | grep -qE 'could not pin the routing env|Node major changed' && echo \"\$c: \$(sudo docker logs \$c 2>&1 | grep -mE1 'could not pin the routing env|Node major changed')\"; done; true"
+```
+
+Post-1.0.0 dev access checks (admin token; every route 404s on v1.0.0): the off-box MCP switch (ent#1101 — `enabled:false` means this agent's own MCP key is refused from off-box), the terms gate (ent#1107), the queue-stall threshold (#4267), and whether the ops key's owner is still an admin (#3180 — a 403 `ops_owner_not_admin` from the key itself is the symptom):
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/settings/mcp-external-access | jq -c '{enabled, source, raw_port_bind_address}'
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/terms/current | jq -c '{required, version}'
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/settings/queue-stall-alert-minutes | jq -c .
 ```
 
 v1.0.0 access checks (admin token): peer-skill calls refused since the upgrade, and `user`-role accounts that now get 403 `workspace_only` on operator routes:
@@ -123,6 +136,8 @@ else
     ./scripts/run.sh "sudo docker exec trinity-backend python3 -c \"import sqlite3; c=sqlite3.connect('file:/data/trinity.db?mode=ro',uri=True); print(c.execute('PRAGMA integrity_check').fetchone()[0])\""
     # Hosted on SQLite after #3159: the selector must be an EMPTY line, never absent
     ./scripts/run.sh "grep -q 'container_name: trinity-postgres' ${TRINITY_PATH:-~/trinity}/${COMPOSE_FILE:-docker-compose.prod.yml} && (grep -qE '^DATABASE_URL=' ${TRINITY_PATH:-~/trinity}/.env && echo 'hosted selector ok' || echo 'WARNING: hosted compose bundles PostgreSQL and .env has no DATABASE_URL line — the next compose up boots an EMPTY PostgreSQL'); true"
+    # Post-1.0.0 dev (#4175): a SQLite install is refused at the NEXT upgrade unless copied first (python -m db.sqlite_to_postgres)
+    ./scripts/run.sh "grep -q 'Refusing to start: SQLite' ${TRINITY_PATH:-~/trinity}/scripts/deploy/start.sh 2>/dev/null && echo 'WARNING: this checkout refuses SQLite — copy the data to PostgreSQL before starting (CLAUDE.md → Update Trinity → post-1.0.0 notes)'; true"
 fi
 ```
 
@@ -177,6 +192,8 @@ source .env
 **Maintenance jobs**: backups {ok/failed/stale/disabled, last success}, archives {writable/NOT}, retention {blocked sweeps}
 
 **Agent runtime (v0.9.5+)**: restart policy {n agents still `no`}, guardrails {verified / n ERROR; /health registration ok / n not ok / n old image}, wedge diagnostics {n events}, parked calls {n}, git remotes {clean / n with credential; sweep refused/gitmodules/unreadable}, sync-health {ok / errors}
+
+**Post-1.0.0 dev (if applicable)**: database {PostgreSQL / SQLite — refused at next upgrade}, external MCP access {on / off}, terms {required / off}, wakes since boot {n}, queue stalls {n}, routing-env pin failures {n agents}, skills source {held / moved to <tag>}
 
 ### Recommendations
 {Specific next steps based on findings}

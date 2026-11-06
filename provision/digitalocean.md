@@ -15,7 +15,7 @@ doctl account get               # Verify auth
 
 Upstream ships `scripts/deploy/trinity-do-create.sh` (#2380 / #2707). The user guide is at https://docs.ability.ai/getting-started/deploying/digitalocean; its source is `app/getting-started/deploying/digitalocean/page.tsx` in the `trinity-docs` repo.
 
-**Two versions of the script are in circulation.** Fetched from the `v0.9.5` tag it asks for a Claude subscription token and registers it for you. Fetched from `v1.0.0` or later (#2867) it does not: there are three questions instead of four, the droplet's user-data carries only the admin password, and you connect Claude in the browser after signing in. A 1.0 droplet also runs on the bundled PostgreSQL (#3159) rather than SQLite. Where the two differ, both are described below.
+**Two versions of the script are in circulation.** Fetched from the `v0.9.5` tag it asks for a Claude subscription token and registers it for you. Fetched from `v1.0.0` or later (#2867) it does not: there are three questions instead of four, the droplet's user-data carries only the admin password, and you connect Claude in the browser after signing in. A 1.0 droplet also runs on the bundled PostgreSQL (#3159) rather than SQLite. Where the two differ, both are described below. **A third version is on `dev`/`main` (post-1.0.0, #3799, unreleased):** it asks only for a region and a name, puts no password in the droplet's user-data (`ADMIN_PASSWORD_SOURCE=browser`), and you create the admin at `https://<ip>/setup` on first visit — the same squat window as the 1-Click image, so open it right after the script finishes. Always fetch the script by release tag to get the behaviour described here.
 
 ### Before you run it
 

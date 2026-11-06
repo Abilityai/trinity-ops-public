@@ -51,6 +51,22 @@ An install on SQLite stays on SQLite: `start.sh --hosted` writes an empty `DATAB
 
 **External PostgreSQL:** Alembic `0064` runs `CREATE EXTENSION IF NOT EXISTS pg_trgm` and fails the boot if the role cannot. On a managed server create the extension as an admin first.
 
+### 2a-bis. SQLite is refused past v1.0.0 (post-1.0.0 dev, #4175) — stop here if the target has it
+
+Only when the target checkout or image is **newer than v1.0.0** (`git show <target>:scripts/deploy/start.sh | grep -c 'Refusing to start: SQLite'` prints 1). On that range every compose file bundles PostgreSQL, `POSTGRES_PASSWORD` must exist for *any* file to render, and the backend/scheduler images refuse SQLite; `start.sh` refuses **before pulling** when `trinity.db` holds data. If `is_sqlite` read `True` in 2a, **the copy is a separate, by-hand step before step 7** — neither this skill's script nor upstream's `update.sh` can do it (upstream's restores the old checkout on the refusal):
+
+```bash
+# 1. target checkout + image, stack stopped (hosted: TRINITY_IMAGE_TAG=<target> in .env too)
+./scripts/run.sh "cd $TRINITY && git fetch --tags && git checkout -q <target> && sudo docker compose -f $COMPOSE stop backend scheduler"
+./scripts/run.sh "cd $TRINITY && sudo docker compose -f $COMPOSE pull backend 2>/dev/null || sudo docker compose -f $COMPOSE build backend"
+# 2. POSTGRES_PASSWORD present (start.sh writes it even when it refuses), NO DATABASE_URL= line
+./scripts/run.sh "grep -cE '^POSTGRES_PASSWORD=.+' $TRINITY/.env; grep -nE '^DATABASE_URL=' $TRINITY/.env || echo 'no DATABASE_URL line (good)'"
+# 3. copy — snapshots trinity.db beside itself, never writes the source, writes trinity.db.copied-to-postgres on success
+./scripts/run.sh "cd $TRINITY && sudo docker compose -f $COMPOSE run --rm backend python -m db.sqlite_to_postgres"
+```
+
+Exit 1 usage · 2 rowcount mismatch · 3 schema drift · 4 load error / NUL byte / target already holds rows — **stop on any non-zero** and read `docs/migrations/SQLITE_TO_POSTGRES.md` on the server. A v1.0.0 hosted install that stayed on SQLite has an empty `DATABASE_URL=` line from 1.0.0's `start.sh`: delete it after the copy, or `start.sh` refuses again. Keep `trinity.db` until the result is checked; writes after the copy exist only in PostgreSQL. To stay on SQLite for one release instead: `DATABASE_URL=` **and** `TRINITY_ALLOW_SQLITE=1` in the server `.env` (warn the user it leaves Trinity in a later release). Ask the user before running the copy — it is the one irreversible-feeling step in this skill, even though the SQLite file is untouched.
+
 ### 2b. Pre-check `CREDENTIAL_ENCRYPTION_KEY` (v0.9.5, ent#435)
 
 ```bash
@@ -187,6 +203,8 @@ Adoption rules (v0.9.0, #1809 / #1860 / #1816): a **cold stop → start** of an 
 
 **Rebuilt on an `-aws.N` / `-rc` image already?** Rebuild once more for 1.0: the `.env` seed that overwrote injected credentials on every restart (#3710), the files tier policy (ent#820 / ent#823 — until recreated, non-owners get 403 `agent_restart_required` on reads), the per-spawn SUB-003 credential (#3470), concurrent tool-id cross-wiring (#3712) and real API error text (#3340). Pins are unchanged (Claude Code `2.1.281`, `gemini-cli@0.62.0`, `@openai/codex@0.147.0`). Until an agent is recreated the Skills tab shows a gated skill as "not enforced".
 
+**Past v1.0.0 (post-1.0.0 dev) the image moves to Node 24** (#3886) and pins the routing env (ent#1001), forces Gemini usage stats off (ent#986), raises the default turn limit to 200 (ent#471), refuses nested `claude`/`codex`/`gemini` on gated agents (ent#1002), spawns non-owner turns with auto-memory off (#4156) and protects `setup.sh` from the orphan sweep (#4002). After the wave expect one `[startup] Node major changed (20 -> 24): cleared the npx cache` per agent; tell the user to run `npm rebuild` in any project `node_modules` that holds native addons, and that any proxy or base-URL keys in an agent's `.env` are now ignored (set them on the container instead). Pins still unchanged; no new `/health` fields. The scheduler image also moves to APScheduler 3.11.3 (#3940, DST infinite loop) — a source build gets it from step 8.
+
 After the wave:
 
 ```bash
@@ -253,6 +271,32 @@ Tell the user:
 - **Enterprise instances**: bump the submodule pin to `982735f`.
 - Re-login and reconnect MCP clients.
 
+### 8f. Post-1.0.0 dev notices (only when the target is newer than v1.0.0 — unreleased as of 2026-11-06)
+
+After step 11, check and tell the user (full detail: CLAUDE.md → Update Trinity → "Post-1.0.0 dev notes"):
+
+```bash
+# ent#1101: is off-box MCP access on? (backfilled ON where users existed; OFF on a fresh install). This agent's MCP key needs it.
+./scripts/run.sh "TOKEN=\$(curl -s -X POST http://localhost:${BACKEND_PORT:-8000}/token -H 'Content-Type: application/x-www-form-urlencoded' -d 'username=admin&password=$ADMIN_PASSWORD' | jq -r .access_token); \
+  curl -s -H \"Authorization: Bearer \$TOKEN\" http://localhost:${BACKEND_PORT:-8000}/api/settings/mcp-external-access | jq -c '{enabled, source, raw_port_bind_address}'; \
+  curl -s -H \"Authorization: Bearer \$TOKEN\" http://localhost:${BACKEND_PORT:-8000}/api/terms/current | jq -c '{required, version}'"
+# ent#1108 / ent#1102: wakes fired since boot (one billed turn each); ent#529: did the skills source move?
+./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep -E 'operator-resume: re-dispatched|caller_wake|followed the bundled pin|\[#4257\]' | tail -10; true"
+# ent#873: proxy ingress rendered? (prod/hosted) — the Caddy warning means the web image predates the listener
+./scripts/run.sh "sudo docker network ls | grep -c trinity-proxy; sudo docker port trinity-frontend 8082/tcp 2>/dev/null || echo 'no PROXY listener'"
+```
+
+Tell the user:
+- **Database**: the instance now runs PostgreSQL (2a-bis). `trinity.db` and the `.copied-to-postgres` marker stay beside it; `scripts/backup.sh` now takes `pg_dump`s. **Enterprise instances**: dev pins the submodule at `caa2a9f91`.
+- **Agents wake by default** on every answered or cancelled ask and on every delegated-run ending — a billed turn each, fleet-wide. Offer `PUT …/operator-resume {"mode":"off"}` per agent or `wake_on_ending_default=false` for the fleet.
+- **Terms of use** are shown once to every browser sign-in; `PUT /api/terms {"required": false}` disables them. This skill's `POST /token` is not gated.
+- **External MCP access**: `enabled:false` means every off-box MCP client (including `/mcp` and the tunnel) is refused until Settings → MCP Keys turns it on. `MCP_BIND_ADDRESS` is absent from an upgraded `.env`, so `:8080` still binds every interface — suggest adding `MCP_BIND_ADDRESS=127.0.0.1` and recreating the mcp-server.
+- **Access**: about 34 routes are person-only and a dozen JWT-only (sharing, access-request decide, credentials import, subscription assign, channel binds); `user`-key integrations on those need a session. `ops_write` exists for start/stop/breaker/terminate automation.
+- **Proxies**: if the user fronts Trinity with their own proxy on another host, `TRUSTED_PROXIES` must list it or every sign-in shares one rate-limit bucket; a same-host proxy must use the PROXY-protocol listener `127.0.0.1:18082`. Operator Caddy sites belong in `/etc/caddy/Caddyfile.d/`; an edited Caddyfile is no longer replaced.
+- **Skills source** moves forward to the bundled pin on upgrade from now on (hold with `TRINITY_DEFAULT_SKILL_SOURCE_REF`).
+- **Retrieval memory** is off by default; turning it on costs ~590 MB RSS per uvicorn worker.
+- Upstream now ships `scripts/deploy/update.sh` with `--check` / `--rollback`; use it for the next upgrade.
+
 ### 9. Restart Services (source build only)
 
 ```bash
@@ -290,8 +334,11 @@ SCHED=$(./scripts/run.sh "sudo docker inspect trinity-scheduler --format='{{.Sta
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 500 2>&1 | grep '\[DBBackup\]' | tail -5"
 # ent#435: the secret-settings migration logs what it encrypted (and tells you to rotate); a refusal names MissingEncryptionKeyError
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 500 2>&1 | grep -E 'ent#435|MissingEncryptionKeyError' | tail -3"
-# PostgreSQL only: exactly ONE alembic head. Two ⇒ `upgrade head` applied nothing (0043/0044 fork; 0045 merges)
+# PostgreSQL only: exactly ONE alembic head. Two ⇒ `upgrade head` applied nothing (0043/0044 fork; 0045 merges).
+# Expected head: 0100_admin_email_not_username at v1.0.0; 0121_agent_ownership_wake_on_ending on post-1.0.0 dev.
 ./scripts/run.sh "sudo docker exec trinity-backend alembic heads 2>/dev/null || echo '(sqlite — n/a)'"
+# #4175 (post-1.0.0 dev): a refused SQLite boot shows as a restart-looping backend with this line
+./scripts/run.sh "sudo docker logs trinity-backend --tail 200 2>&1 | grep -m1 'Refusing to start' || true"
 ```
 
 ### 12. Check INTERNAL_API_SECRET
@@ -331,6 +378,7 @@ Write to `$DEPLOY_FILE`:
 | Secret-settings migration | {not applicable / ran — ROTATE Settings-entered credentials / REFUSED (key missing)} |
 | Database | {sqlite / postgresql — same as before the upgrade? yes / NO} |
 | 1.0 notices | {not applicable / `user` accounts raised: … / ent#720 cleared n emails / capability grants needed for: … / peer-skill drift: n pairs / none} |
+| Post-1.0 notices | {not applicable / SQLite copied to PostgreSQL (exit 0) / external MCP access on|off / terms required / wakes on / proxy listener yes|no} |
 | INTERNAL_API_SECRET | {OK / CRITICAL} |
 | Tunnel | {restarted / not present} |
 
