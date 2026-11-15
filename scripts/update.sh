@@ -13,10 +13,10 @@
 #                   rather than pulled: marketplace and one-command installs are
 #                   `--depth 1 --branch <tag>` clones with a detached HEAD.
 #
-# Past v1.0.0 (post-1.0.0 dev, #4175 / #3007) two things change that this script does
+# Past v1.0.0 (v1.0.5, #4175 / #3007) two things change that this script does
 # NOT handle: the images refuse SQLite (copy the data first with
 # `docker compose run --rm backend python -m db.sqlite_to_postgres` — see
-# CLAUDE.md → Update Trinity → post-1.0.0 notes), and upstream ships its own
+# CLAUDE.md → Update Trinity → v1.0.5 upgrade notes), and upstream ships its own
 # scripts/deploy/update.sh (preflight, both-backend backup, port-drift abort,
 # published-URL verify, schema-aware --rollback). Prefer that one when the server
 # checkout has it; this script warns when it sees it.
@@ -53,13 +53,13 @@ if [ "${CEK:-0}" = "0" ]; then
     exit 1
 fi
 
-# 0b. Post-1.0.0 dev: upstream's own update command exists on this checkout — say so once.
+# 0b. v1.0.5: upstream's own update command exists on this checkout — say so once.
 if run "test -x $TRINITY/scripts/deploy/update.sh" 2>/dev/null; then
     echo -e "\n  ${YELLOW}⚠${NC} upstream ships scripts/deploy/update.sh on this checkout (#3007):"
     echo -e "    ./scripts/run.sh \"cd $TRINITY && sudo ./scripts/deploy/update.sh --check\"   (preflight, port drift, --rollback)"
     echo -e "    Continuing with this script's pull-and-rebuild flow."
 fi
-# 0c. Post-1.0.0 dev (#4175): a checkout that refuses SQLite needs the data copied BEFORE the stack starts.
+# 0c. v1.0.5 (#4175): a checkout that refuses SQLite needs the data copied BEFORE the stack starts.
 #     Checked again after the pull below, where it matters.
 
 # 1. Backup (sqlite3 online-backup API — never a raw cp of a live DB; PG-aware)
@@ -111,7 +111,7 @@ fi
 BEFORE_SHA=${BEFORE%% *}; AFTER_SHA=${AFTER%% *}
 BASE_CHANGED=$(run "cd $TRINITY && git diff --name-only $BEFORE_SHA $AFTER_SHA -- docker/base-image/ 2>/dev/null | wc -l" 2>/dev/null | tr -d '[:space:]' || echo 0)
 
-# #4175 (post-1.0.0 dev): the pulled checkout refuses SQLite. If the running backend is on
+# #4175 (v1.0.5): the pulled checkout refuses SQLite. If the running backend is on
 # SQLite, starting the new stack would only loop on "Refusing to start" — stop here instead.
 REFUSES_SQLITE=$(run "grep -c 'Refusing to start: SQLite' $TRINITY/scripts/deploy/start.sh 2>/dev/null" 2>/dev/null | tr -d '[:space:]' || echo 0)
 RUNNING_DB=$(run "sudo docker exec trinity-backend printenv DATABASE_URL 2>/dev/null | grep -q '^postgresql' && echo postgresql || echo sqlite" 2>/dev/null | tr -d '[:space:]')
@@ -120,7 +120,7 @@ if [ "${REFUSES_SQLITE:-0}" != "0" ] && [ "${RUNNING_DB:-sqlite}" = "sqlite" ]; 
     echo -e "    Copy the data first (stack stopped, new backend image, POSTGRES_PASSWORD set, no DATABASE_URL= line):"
     echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE stop backend scheduler\""
     [ "$HOSTED" = 1 ] && echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE pull backend\"" \
-                      || echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE build backend\""
+                      || echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE build backend frontend mcp-server scheduler\""
     echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE run --rm backend python -m db.sqlite_to_postgres\""
     echo -e "    then re-run this script. Runbook: docs/migrations/SQLITE_TO_POSTGRES.md on the server."
     echo -e "    The checkout is now at ${AFTER%% *}; the previous one was ${BEFORE%% *}."
@@ -234,12 +234,12 @@ case "$VER" in
         echo -e "    review GET /api/skills/peer-grants/drift (Settings → Agents). Re-login + reconnect MCP."
         ;;
 esac
-# Post-1.0.0 dev (unreleased): defaults that cost money or block clients after the upgrade
+# v1.0.5: defaults that cost money or block clients after the upgrade
 if [ "${REFUSES_SQLITE:-0}" != "0" ]; then
-    echo -e "  ${YELLOW}⚠${NC} post-1.0.0 defaults: agents now WAKE on every answered ask and delegated-run ending"
+    echo -e "  ${YELLOW}⚠${NC} v1.0.5 defaults: agents now WAKE on every answered ask and delegated-run ending"
     echo -e "    (ent#1108/ent#1102, a billed turn each; PUT …/operator-resume {\"mode\":\"off\"}); off-box MCP"
     echo -e "    clients need Settings → MCP Keys → External MCP access (ent#1101); every browser sign-in"
-    echo -e "    sees the terms once (ent#1107). Details: CLAUDE.md → Update Trinity → post-1.0.0 notes."
+    echo -e "    sees the terms once (ent#1107). Details: CLAUDE.md → Update Trinity → v1.0.5 upgrade notes."
 fi
 if [ "${BASE_CHANGED:-0}" = "hosted" ]; then
     echo -e "\n  ${YELLOW}⚠${NC} Hosted: the agent base image was re-pulled. Agents adopt it on a cold stop/start"

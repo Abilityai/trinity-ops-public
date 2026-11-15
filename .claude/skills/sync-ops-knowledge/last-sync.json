@@ -1,34 +1,25 @@
 {
-  "last_commit": "b076f4bd599207181900956067d3936b7737b32f",
-  "dev_tip": "b076f4bd599207181900956067d3936b7737b32f",
-  "last_sync_date": "2026-11-06",
-  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/dev b076f4bd5; origin/main 944ccbcb9 = v1.0.0 + dependabot/llms.txt only, NOT an ancestor of dev)",
-  "baseline_before": "e02d9a065 (dev_tip recorded by the 2026-10-20 sync; tree == v1.0.0 ef8112ee8)",
-  "commits_reviewed": 332,
-  "note": "User arg: 'from dev'. 332 non-merge commits (266 non-trivial) e02d9a065..b076f4bd5; VERSION still 1.0.0, no tag, no release doc. Framed as 'post-1.0.0 dev notes' (user chose: keep v1.0.0 behaviour primary). Fanned out to five agents (install/deploy/DB, auth/security, agent runtime, platform features, runbook verification). Alembic 0101 -> 0121_agent_ownership_wake_on_ending, one head. Enterprise pin on dev caa2a9f91. Nothing run against a live instance. Next 'from main' sync: expect a release squash; take content from git diff b076f4bd5..origin/main after confirming the trees match.",
+  "last_commit": "7820af28272e611c768669d6f791643e831ce970",
+  "dev_tip": "7820af28272e611c768669d6f791643e831ce970",
+  "last_sync_date": "2026-11-15",
+  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/dev 7820af282 = tag dev-green; VERSION 1.0.5-rc2; tags v1.0.5-rc1 35a92a5ba, v1.0.5-rc2 af465288a; origin/main f70ebf6f2 still v1.0.0 + security backports)",
+  "baseline_before": "b076f4bd5 (2026-11-06 sync; ancestor of v1.0.5-rc1)",
+  "commits_reviewed": 132,
+  "note": "User arg: 'from dev assuming version 1.0.5'. 132 non-merge commits (107 non-trivial) b076f4bd5..7820af282, reviewed in the main context (no fan-out). No docs/releases/1.0.5.md yet. User chose to relabel all 'post-1.0.0 dev' material as v1.0.5. Alembic head 0124_execution_continues_execution_id. Enterprise pin dd84ab4. Next sync: when v1.0.5 is tagged/released on main, read docs/releases/1.0.5.md and reconcile the v1.0.5 notes block against it (items are [pre-range] up to this dev_tip); drop the 'rc2, no final tag' caveat in the block header.",
   "changes_applied": [
-    "CLAUDE.md: new 'Post-1.0.0 dev notes' block (15 items) under Update Trinity — #4175 PostgreSQL mandatory + SQLite refusal + db.sqlite_to_postgres copy; upstream scripts/deploy/update.sh (#3007); ent#873 proxy ingress (TRUSTED_PROXIES, FRONTEND_BIND_ADDRESS, CADDY_PROXY_PORT, TRINITY_PROXY_PREFIX, Caddyfile.d, --caddy-overwrite); ent#1101 external MCP access + MCP_BIND_ADDRESS; ent#1108/ent#1102 wake defaults ON (0116/0117/0121); ent#1107 terms of use (0119); ent#719 person-only/JWT-only route sweep; #3180 ops_write + ops_owner_not_admin; ent#1024 X-Trinity-Act-As-Agent; base image Node 24 / routing-env pins / turn limit 200 / gated CLI refusal / auto-memory off; #3254 platform-alert seam complete + queue-stall alert; ent#529 skills source follows pin; ent#1022 retrieval memory; ent#695 systems apply; smaller items",
-    "CLAUDE.md corrections with dev notes: DO script prompts (#3799), RAM 4/8 GB + capacity planning, Service Architecture rows (frontend PROXY listener, mcp-server bind, postgres in all files), three networks, Database Backend blockquote + ensure_database rename + rollback line, operator-resume comment block + troubleshooting bullet, sync-diverged/backup alerts auto-end, platform-alerts paragraph, reserved prefixes list, Guardrail hooks drop-ins, Protected Files .env.example, stale-image symptom list, Executions FAILED max_turns 422, skills-source ent#529, Update-broke rollback floors, Scripts Reference update.sh row, quickstart.sh location, CSO TRUSTED_PROXIES line",
-    "CLAUDE.md verification fixes (wrong at v1.0.0 too): table slack_channels -> slack_channel_agents; AGENT_DATA_EXPORT_MAX_BYTES / VOICE_MAX_DURATION forwarded by no compose; OTEL_EXPORTER_OTLP_ENDPOINT -> OTEL_COLLECTOR_ENDPOINT; '101 revisions' -> 100 revision files",
-    "CLAUDE.md new: Security subsection 'Post-1.0.0 dev: person-only sweep, ops_write, act-as, external MCP, terms, proxy ingress'; Troubleshooting subsection 'Post-1.0.0 dev: backend refuses to boot on SQLite, 403 external_mcp_access_off, ...'; API Access post-1.0.0 recipe block (mcp-external-access, terms, operator-resume mode, ops_write mint, act-as header, password change, tool-access, systems apply, queue-stall, retrieval-memory, direct-voice); Key tables rows (terms_acceptances, agent_memory_*, agent_delegations/nevermined_organization, seat_ask_class_state, room_gate_holds); 'Post-1.0.0 dev columns' paragraph; env rows (TRINITY_ALLOW_SQLITE/TRINITY_POSTGRES_VOLUME, MCP_BIND_ADDRESS/MCP_EXTERNAL_ACCESS, TRUSTED_PROXIES family, ALLOW_PDF_UPLOADS, DIRECT_VOICE_*/GEMINI_STT/TTS, TRINITY_MEMORY_*), dev notes on DATABASE_URL, POSTGRES_PASSWORD, INTERNAL_API_SECRET, CANARY_ENABLED, PULL_MODE_PILOT_AGENTS, TRINITY_DEFAULT_SKILL_SOURCE_REF, NEVERMINED_*",
-    "SKILL update: new step 2a-bis (#4175 copy by hand, exit codes, DATABASE_URL= line removal, TRINITY_ALLOW_SQLITE); 8b post-1.0 image paragraph (Node 24, routing env, APScheduler); new 8f post-1.0.0 notices with checks; step 11 expected alembic head + refusal grep; summary row",
-    "SKILL rollback: post-1.0.0 section (upstream --rollback schema check, DB rollback floors, Caddy re-render, non-reversing data migrations 0107/0111/0112/0116/0118)",
-    "SKILL diagnose: dev log greps (refusals, proxy config, queue stalls, wakes, skills-source moves, routing-env pin failures, Node-24 cache drops), dev access checks (mcp-external-access, terms, queue-stall), SQLite-refusal warning in 9, summary line",
-    "SKILL migrate-to-postgres: version 1.4 scope note — do not run past v1.0.0; upstream copy command instead",
-    "scripts/update.sh: header note; warns when upstream scripts/deploy/update.sh exists; aborts after the pull when the checkout refuses SQLite and the backend runs SQLite (prints the copy recipe); TRINITY_ALLOW_SQLITE note; post-1.0 defaults warning (bash -n checked, not run)",
-    "provision/digitalocean.md: third script version note (#3799 two prompts, browser claim)"
+    "Global relabel 'post-1.0.0 dev' -> 'v1.0.5' across CLAUDE.md, update/diagnose/rollback/migrate-to-postgres skills, scripts/update.sh; removed 'unreleased' qualifiers; anchors re-checked",
+    "CLAUDE.md v1.0.5 block: new header (rc2 caveat, Alembic 0101->0124, enterprise pin dd84ab4); item 1 #4547 four-image rebuild + #4312 enterprise SQLite migrations in copy; item 10 ent#1093 vendor telemetry drop-in + /health vendor_telemetry_opt_out, sshd hardening, #4470 pinned-tag Pull 400; item 15 DO script default tag; new items 16 (ent#1168 AGENT_SSH_BIND_ADDRESS), 17 (#4499 DO_NOT_TRACK/BUG_REPORTING_ENABLED/ASK_TRINITY_ENABLED), 18 (#4357 caller-wake budget, owner-standing wakes, 0124), 19 (ent#1202 default_model, 0123), 20 (template allowlist, in-container peer grants, channel client blocks 0122, FRONTEND_URL invites, socket account-state, rooms continue, readdress, VOICE_MODEL default, Caddy wait, new MCP tools, 5xx text)",
+    "CLAUDE.md: env rows AGENT_SSH_BIND_ADDRESS, BUG_REPORTING_ENABLED/ASK_TRINITY_ENABLED, CALLER_WAKE_MAX_PER_HOUR; notes on PUBLIC_CHAT_URL, VOICE_MODEL, DO_NOT_TRACK, ASK_TRINITY_ENDPOINT; key table channel_client_blocks; v1.0.5 columns default_model/continues_execution_id; Agent Management SSH binding census; API recipes (agent-creation-allowlist, clients block/unblock/revoke, peer-skills/enforcement, ssh-access, /api/version .help); 7 troubleshooting bullets; 3 security bullets",
+    "update SKILL: 8f SSH-binding check + four user notices + enterprise pin; expected alembic head 0124; SQLite-copy recipe builds all four images (#4547)",
+    "diagnose SKILL: SSH every-interface census + flag",
+    "scripts/update.sh: SQLite-copy hint builds all four images; note reference renamed (bash -n ok, not run)"
   ],
   "changes_skipped": [
-    "Workspace/Inbox UI, rooms people panel, Direct-call UI, metrics declaration UI, projects member-change UI — no operator lever beyond the env/settings rows recorded",
-    "Nevermined widget/spending panel internals, AAuth badge UI, autonomy dial UI (table + settings key recorded only)",
-    "Operator-queue package refactor (#3785) — no behaviour change; one line not added",
-    "Marketplace snapshot build (ent#1094) — release engineering only",
-    "provision/aws.md / vultr.md / hetzner.md sizing tables not touched (CLAUDE.md Minimum Server Requirements carries the new numbers)",
-    "trinity-docs drift NOT fixed (other repo): single-server/ops-agent/upgrading page.tsx still cite v0.9.x examples; digitalocean page RELEASE=v1.0.0 is right but its prose describes the password prompt (true for the tag)",
-    "Not live-tested: PUT /api/settings/wake_on_ending_default through the generic route (read from code); #4183 purge_agent_now audit semantics (title only)"
-  ],
-  "reviewed_unchanged": [
-    "Base-image pins Claude Code 2.1.281 / gemini-cli 0.62.0 / codex 0.147.0; agent /health fields; nginx /mcp proxy; stop.sh compose stop; sentinel names; every curl path in CLAUDE.md and skills exists at both ends (no route removed in range; 53 added)",
-    "docker-compose.prod.enterprise.yml unchanged; build-base-image.sh unchanged; trinity-do-create.sh default tag v1.0.0 at both ends"
+    "Workspace/projects UI epics (ent#1132/1133/1155/1161/1165/1169/1193/1195/1201/957/1235/1240/1163), people pickers, member onboarding, board view — no operator lever",
+    "transfer_agent_ownership DB primitive (#4374) — no route yet",
+    "systems apply holder: member (ent#1174), fan_out delegation tier clamp (#4372), webhook caller context (#4369) — behaviour detail only",
+    "dependency bumps (Pillow 13, DOMPurify, vite, black, mcp-server lockfile) — no ops action",
+    "provision/digitalocean.md not updated for the dev script's v1.0.5-rc2 default tag (CLAUDE.md item 15 records it)",
+    "Not live-tested: SSH census docker inspect template, ssh-access response shape (read from commit body)"
   ]
 }
