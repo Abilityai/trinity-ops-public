@@ -1,25 +1,20 @@
 {
-  "last_commit": "7820af28272e611c768669d6f791643e831ce970",
-  "dev_tip": "7820af28272e611c768669d6f791643e831ce970",
-  "last_sync_date": "2026-11-15",
-  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/dev 7820af282 = tag dev-green; VERSION 1.0.5-rc2; tags v1.0.5-rc1 35a92a5ba, v1.0.5-rc2 af465288a; origin/main f70ebf6f2 still v1.0.0 + security backports)",
-  "baseline_before": "b076f4bd5 (2026-11-06 sync; ancestor of v1.0.5-rc1)",
-  "commits_reviewed": 132,
-  "note": "User arg: 'from dev assuming version 1.0.5'. 132 non-merge commits (107 non-trivial) b076f4bd5..7820af282, reviewed in the main context (no fan-out). No docs/releases/1.0.5.md yet. User chose to relabel all 'post-1.0.0 dev' material as v1.0.5. Alembic head 0124_execution_continues_execution_id. Enterprise pin dd84ab4. Next sync: when v1.0.5 is tagged/released on main, read docs/releases/1.0.5.md and reconcile the v1.0.5 notes block against it (items are [pre-range] up to this dev_tip); drop the 'rc2, no final tag' caveat in the block header.",
+  "last_commit": "6b971f6f2b708ffad89b7bf6787cbddb27da37b3",
+  "dev_tip": "6b971f6f2b708ffad89b7bf6787cbddb27da37b3",
+  "last_sync_date": "2026-11-17",
+  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/dev 6b971f6f2; VERSION 1.0.5-rc4; tags v1.0.5-rc3 aebf54286 (2026-11-15), v1.0.5-rc4 73d75e881 (2026-11-17); origin/main f70ebf6f2 still v1.0.0 + security backports)",
+  "baseline_before": "7820af282 (2026-11-15 sync)",
+  "commits_reviewed": 8,
+  "note": "User arg: 'from dev'. 8 non-merge commits (5 non-trivial) 7820af282..6b971f6f2, reviewed in the main context. No new routes, MCP tools, env vars, compose changes or migrations (Alembic head still 0124). No docs/releases/1.0.5.md yet. Enterprise pin a26e522. Next sync: when v1.0.5 is tagged/released on main, read docs/releases/1.0.5.md and reconcile the v1.0.5 notes block against it (items are [pre-range] up to this dev_tip); drop the 'rc4, no final tag' caveat in the block header.",
   "changes_applied": [
-    "Global relabel 'post-1.0.0 dev' -> 'v1.0.5' across CLAUDE.md, update/diagnose/rollback/migrate-to-postgres skills, scripts/update.sh; removed 'unreleased' qualifiers; anchors re-checked",
-    "CLAUDE.md v1.0.5 block: new header (rc2 caveat, Alembic 0101->0124, enterprise pin dd84ab4); item 1 #4547 four-image rebuild + #4312 enterprise SQLite migrations in copy; item 10 ent#1093 vendor telemetry drop-in + /health vendor_telemetry_opt_out, sshd hardening, #4470 pinned-tag Pull 400; item 15 DO script default tag; new items 16 (ent#1168 AGENT_SSH_BIND_ADDRESS), 17 (#4499 DO_NOT_TRACK/BUG_REPORTING_ENABLED/ASK_TRINITY_ENABLED), 18 (#4357 caller-wake budget, owner-standing wakes, 0124), 19 (ent#1202 default_model, 0123), 20 (template allowlist, in-container peer grants, channel client blocks 0122, FRONTEND_URL invites, socket account-state, rooms continue, readdress, VOICE_MODEL default, Caddy wait, new MCP tools, 5xx text)",
-    "CLAUDE.md: env rows AGENT_SSH_BIND_ADDRESS, BUG_REPORTING_ENABLED/ASK_TRINITY_ENABLED, CALLER_WAKE_MAX_PER_HOUR; notes on PUBLIC_CHAT_URL, VOICE_MODEL, DO_NOT_TRACK, ASK_TRINITY_ENDPOINT; key table channel_client_blocks; v1.0.5 columns default_model/continues_execution_id; Agent Management SSH binding census; API recipes (agent-creation-allowlist, clients block/unblock/revoke, peer-skills/enforcement, ssh-access, /api/version .help); 7 troubleshooting bullets; 3 security bullets",
-    "update SKILL: 8f SSH-binding check + four user notices + enterprise pin; expected alembic head 0124; SQLite-copy recipe builds all four images (#4547)",
-    "diagnose SKILL: SSH every-interface census + flag",
-    "scripts/update.sh: SQLite-copy hint builds all four images; note reference renamed (bash -n ok, not run)"
+    "CLAUDE.md v1.0.5 block: header (dev 6b971f6f2, rc3/rc4 tags, enterprise pin a26e522); item 15 DO script default tag v1.0.5-rc4; new item 21 (#4483 fleet stale-base-image alert fleet_base_image_stale / base-image-stale-fleet- on trinity-system, env_unreadable wording; #4579 credential-ask addressing, role_cannot_open_agent)",
+    "CLAUDE.md: two v1.0.5 troubleshooting bullets (stale-image alert, role_cannot_open_agent); reserved-prefix note base-image-stale-fleet-",
+    "update SKILL: 8f [fleet-image] log check + 'Stale agents' user notice; enterprise pin a26e522; alembic-head comment rc4",
+    "diagnose SKILL: flag for the fleet stale-image alert / could-not-check log line"
   ],
   "changes_skipped": [
-    "Workspace/projects UI epics (ent#1132/1133/1155/1161/1165/1169/1193/1195/1201/957/1235/1240/1163), people pickers, member onboarding, board view — no operator lever",
-    "transfer_agent_ownership DB primitive (#4374) — no route yet",
-    "systems apply holder: member (ent#1174), fan_out delegation tier clamp (#4372), webhook caller context (#4369) — behaviour detail only",
-    "dependency bumps (Pillow 13, DOMPurify, vite, black, mcp-server lockfile) — no ops action",
-    "provision/digitalocean.md not updated for the dev script's v1.0.5-rc2 default tag (CLAUDE.md item 15 records it)",
-    "Not live-tested: SSH census docker inspect template, ssh-access response shape (read from commit body)"
+    "#4597 Workspace project header layout — UI only",
+    "docs(user-docs) syncs (#4596, deb71c173) — upstream docs, no ops lever beyond what item 21 records",
+    "Not live-tested: [fleet-image] log grep and alert text (read from origin/dev source)"
   ]
 }

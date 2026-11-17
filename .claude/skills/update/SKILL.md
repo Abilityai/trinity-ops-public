@@ -287,10 +287,13 @@ After step 11, check and tell the user (full detail: CLAUDE.md → Update Trinit
 # ent#1168: agents still publishing SSH on every interface (created before 1.0.5) — the boot sweep names them too
 ./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep -iE 'AGENT_SSH_BIND_ADDRESS|every interface' | tail -5; \
   for c in \$(sudo docker ps -a --format '{{.Names}}' | grep '^agent-'); do b=\$(sudo docker inspect -f '{{range \$p, \$v := .HostConfig.PortBindings}}{{if eq \$p \"22/tcp\"}}{{range \$v}}{{.HostIp}}{{end}}{{end}}{{end}}' \$c); case \"\$b\" in ''|0.0.0.0) echo \"\$c: SSH on every interface — recreate\";; esac; done; true"
+# #4483 (rc4): fleet stale-image check — first pass 25s after boot, then every 10 min. 'could not check' is not 'current'.
+./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep '\[fleet-image\]' | tail -5; true"
 ```
 
 Tell the user:
-- **Database**: the instance now runs PostgreSQL (2a-bis). `trinity.db` and the `.copied-to-postgres` marker stay beside it; `scripts/backup.sh` now takes `pg_dump`s. **Enterprise instances**: 1.0.5-rc2-era dev pins the submodule at `dd84ab4`.
+- **Stale agents** (#4483, rc4): if the check above logs `N stale agent(s)` or a base image that is `outdated`, one alert on `trinity-system`'s queue names the running agents still on the old image, or says the base image itself is older than the platform (step 8b was skipped or failed). Nothing is restarted for them: offer `/rebuild-agent` or `POST /api/ops/fleet/restart`; the alert ends itself once every agent is current.
+- **Database**: the instance now runs PostgreSQL (2a-bis). `trinity.db` and the `.copied-to-postgres` marker stay beside it; `scripts/backup.sh` now takes `pg_dump`s. **Enterprise instances**: 1.0.5-rc4 dev pins the submodule at `a26e522`.
 - **Agents wake by default** on every answered or cancelled ask and on every delegated-run ending — a billed turn each, fleet-wide. Offer `PUT …/operator-resume {"mode":"off"}` per agent or `wake_on_ending_default=false` for the fleet.
 - **Terms of use** are shown once to every browser sign-in; `PUT /api/terms {"required": false}` disables them. This skill's `POST /token` is not gated.
 - **External MCP access**: `enabled:false` means every off-box MCP client (including `/mcp` and the tunnel) is refused until Settings → MCP Keys turns it on. `MCP_BIND_ADDRESS` is absent from an upgraded `.env`, so `:8080` still binds every interface — suggest adding `MCP_BIND_ADDRESS=127.0.0.1` and recreating the mcp-server.
@@ -342,7 +345,7 @@ SCHED=$(./scripts/run.sh "sudo docker inspect trinity-scheduler --format='{{.Sta
 # ent#435: the secret-settings migration logs what it encrypted (and tells you to rotate); a refusal names MissingEncryptionKeyError
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 500 2>&1 | grep -E 'ent#435|MissingEncryptionKeyError' | tail -3"
 # PostgreSQL only: exactly ONE alembic head. Two ⇒ `upgrade head` applied nothing (0043/0044 fork; 0045 merges).
-# Expected head: 0100_admin_email_not_username at v1.0.0; 0124_execution_continues_execution_id at v1.0.5 (rc2).
+# Expected head: 0100_admin_email_not_username at v1.0.0; 0124_execution_continues_execution_id at v1.0.5 (rc4).
 ./scripts/run.sh "sudo docker exec trinity-backend alembic heads 2>/dev/null || echo '(sqlite — n/a)'"
 # #4175 (v1.0.5): a refused SQLite boot shows as a restart-looping backend with this line
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 200 2>&1 | grep -m1 'Refusing to start' || true"
