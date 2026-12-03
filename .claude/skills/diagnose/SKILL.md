@@ -76,6 +76,21 @@ source .env
 # v1.0.0: SUB-003 walking subscriptions (#3470 — 'image predates it' = old agent image),
 # completed_at clamps (#3589)
 ./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep -E '\[#3470\]|\[#3589\]' | tail -10; true"
+# v1.0.5 — harmless on v1.0.0 (no matches):
+#   #4175 SQLite refusal; ent#873 proxy config refusals; ent#1001 routing-env pin failures;
+#   #3886 Node-24 npx cache drops; #4257 queue stalls; ent#1108/ent#1102 wakes; ent#529 skills-source moves
+./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep -E 'Refusing to start|TRUSTED_PROXIES entry|TRINITY_PROXY_PREFIX|\[#4257\] queue head blocked|operator-resume: re-dispatched|caller_wake|followed the bundled pin|Deactivated .* MCP key' | tail -10; true"
+./scripts/run.sh "for c in \$(sudo docker ps --format '{{.Names}}' | grep '^agent-'); do sudo docker logs \$c 2>&1 | grep -qE 'could not pin the routing env|Node major changed' && echo \"\$c: \$(sudo docker logs \$c 2>&1 | grep -mE1 'could not pin the routing env|Node major changed')\"; done; true"
+# v1.0.5 ent#1168: agents whose SSH port is still published on every interface (pre-1.0.5 containers, until recreated)
+./scripts/run.sh "for c in \$(sudo docker ps -a --format '{{.Names}}' | grep '^agent-'); do b=\$(sudo docker inspect -f '{{range \$p, \$v := .HostConfig.PortBindings}}{{if eq \$p \"22/tcp\"}}{{range \$v}}{{.HostIp}}{{end}}{{end}}{{end}}' \$c); case \"\$b\" in ''|0.0.0.0) echo \"\$c: SSH on every interface\";; esac; done; true"
+```
+
+v1.0.5 access checks (admin token; every route 404s on v1.0.0): the off-box MCP switch (ent#1101 — `enabled:false` means this agent's own MCP key is refused from off-box), the terms gate (ent#1107), the queue-stall threshold (#4267), and whether the ops key's owner is still an admin (#3180 — a 403 `ops_owner_not_admin` from the key itself is the symptom):
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/settings/mcp-external-access | jq -c '{enabled, source, raw_port_bind_address}'
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/terms/current | jq -c '{required, version}'
+curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/settings/queue-stall-alert-minutes | jq -c .
 ```
 
 v1.0.0 access checks (admin token): peer-skill calls refused since the upgrade, and `user`-role accounts that now get 403 `workspace_only` on operator routes:
@@ -85,7 +100,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api
 curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/users | jq -r '.[] | select(.role=="user") | .username'
 ```
 
-Flag: any `guardrails_registration` or `skill_gate_hook` other than `ok` (a `null` pair means the agent is still on a pre-pin base image), any `ent#720 duplicate sign-in email` line (that account lost email sign-in), repeated `capability_refused` (an orchestrator agent needs a grant — CLAUDE.md → Self-change grants), any `no` policy, any `GUARDRAILS: ERROR`, any `did not apply the per-spawn credential` (#3470, old image), a non-empty peer-skill drift list (grant or accept the refusals — CLAUDE.md → Peer skill grants), a `user` account that operates agents (raise it to `operator`), any diagnostics events, a non-trivial parked/recovered count, any agent whose remote still carries a credential, or any sweep report with `refused` > 0, `gitmodules_hits` > 0 (**rotate the platform token**) or `root_readable` 0.
+Flag: a pending `base-image-stale-fleet-` item on `trinity-system` or a `[fleet-image] N stale agent(s)` / `could not check` line in the backend log (v1.0.5 rc4, #4483 — `sudo docker logs trinity-backend 2>&1 | grep '\[fleet-image\]' | tail -5`; stale agents need a stop/start, `could not check` means the verdict is unknown, not clean), any agent listed with SSH on every interface (v1.0.5 — recreate it), any `guardrails_registration` or `skill_gate_hook` other than `ok` (a `null` pair means the agent is still on a pre-pin base image), any `ent#720 duplicate sign-in email` line (that account lost email sign-in), repeated `capability_refused` (an orchestrator agent needs a grant — CLAUDE.md → Self-change grants), any `no` policy, any `GUARDRAILS: ERROR`, any `did not apply the per-spawn credential` (#3470, old image), a non-empty peer-skill drift list (grant or accept the refusals — CLAUDE.md → Peer skill grants), a `user` account that operates agents (raise it to `operator`), any diagnostics events, a non-trivial parked/recovered count, any agent whose remote still carries a credential, or any sweep report with `refused` > 0, `gitmodules_hits` > 0 (**rotate the platform token**) or `root_readable` 0.
 
 ### 6. Disk Space
 
@@ -123,6 +138,8 @@ else
     ./scripts/run.sh "sudo docker exec trinity-backend python3 -c \"import sqlite3; c=sqlite3.connect('file:/data/trinity.db?mode=ro',uri=True); print(c.execute('PRAGMA integrity_check').fetchone()[0])\""
     # Hosted on SQLite after #3159: the selector must be an EMPTY line, never absent
     ./scripts/run.sh "grep -q 'container_name: trinity-postgres' ${TRINITY_PATH:-~/trinity}/${COMPOSE_FILE:-docker-compose.prod.yml} && (grep -qE '^DATABASE_URL=' ${TRINITY_PATH:-~/trinity}/.env && echo 'hosted selector ok' || echo 'WARNING: hosted compose bundles PostgreSQL and .env has no DATABASE_URL line — the next compose up boots an EMPTY PostgreSQL'); true"
+    # v1.0.5 (#4175): a SQLite install is refused at the NEXT upgrade unless copied first (python -m db.sqlite_to_postgres)
+    ./scripts/run.sh "grep -q 'Refusing to start: SQLite' ${TRINITY_PATH:-~/trinity}/scripts/deploy/start.sh 2>/dev/null && echo 'WARNING: this checkout refuses SQLite — copy the data to PostgreSQL before starting (CLAUDE.md → Update Trinity → post-1.0.0 notes)'; true"
 fi
 ```
 
@@ -177,6 +194,8 @@ source .env
 **Maintenance jobs**: backups {ok/failed/stale/disabled, last success}, archives {writable/NOT}, retention {blocked sweeps}
 
 **Agent runtime (v0.9.5+)**: restart policy {n agents still `no`}, guardrails {verified / n ERROR; /health registration ok / n not ok / n old image}, wedge diagnostics {n events}, parked calls {n}, git remotes {clean / n with credential; sweep refused/gitmodules/unreadable}, sync-health {ok / errors}
+
+**v1.0.5 (if applicable)**: database {PostgreSQL / SQLite — refused at next upgrade}, external MCP access {on / off}, terms {required / off}, wakes since boot {n}, queue stalls {n}, routing-env pin failures {n agents}, skills source {held / moved to <tag>}
 
 ### Recommendations
 {Specific next steps based on findings}

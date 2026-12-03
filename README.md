@@ -90,7 +90,7 @@ The agent reads `CLAUDE.md` as its system prompt — it knows how to operate Tri
 | Resource | Minimum | Recommended |
 |----------|---------|-------------|
 | CPU | 2 vCPU | 4 vCPU |
-| RAM | 8 GB | 16 GB |
+| RAM | 4 GB (one or two agents) | 8 GB |
 | Disk | 20 GB | 50 GB |
 | OS | Ubuntu 22.04+ | Ubuntu 24.04 |
 
