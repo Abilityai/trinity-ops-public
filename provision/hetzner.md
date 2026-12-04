@@ -22,8 +22,8 @@ hcloud server-type list               # verify auth works
 
 | Type | vCPU | RAM | Disk | Cost | Use case |
 |------|------|-----|------|------|----------|
-| `cx23` | 2 | 4 GB | 40 GB SSD | **€3.49/mo** | dev, small production |
-| `cx33` | 4 | 8 GB | 80 GB SSD | ~€6-7/mo | production |
+| `cx23` | 2 | 4 GB | 40 GB SSD | **€3.49/mo** | minimum: one or two agents |
+| `cx33` | 4 | 8 GB | 80 GB SSD | ~€6-7/mo | recommended |
 | `cpx21` | 2 AMD | 4 GB | 40 GB SSD | ~€4.50/mo | better performance |
 | `cpx31` | 4 AMD | 8 GB | 80 GB SSD | ~€8.50/mo | best perf/price |
 

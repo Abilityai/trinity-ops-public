@@ -1085,7 +1085,7 @@ Then close 80/443 with a cloud firewall. Closing them also stops Caddy renewing 
 
 | Resource | Minimum | Recommended |
 |----------|---------|-------------|
-| CPU | 1 vCPU | 2 vCPU |
+| CPU | 2 vCPU | 4 vCPU |
 | RAM | **4 GB** (runs the platform with one or two agents; upstream's stated minimum since #3892 — `start.sh` does not check it, and only the Vultr first-boot script warns) | **8 GB** (~8 agents, ~2 concurrent runs). v1.0.5 adds `docs/user-docs/guides/deploying/capacity-planning.md`: 16 GB / 4 vCPU / 150 GB for ~20 agents, 32 GB for heavy runs; budget ≈ 1.5 GB before any agent + 0.1 GB per idle agent + 0.5 GB per typical run + 4 GB per heavy run, +25 %; amd64 only; disk fills first |
 | Disk | 20 GB | 50 GB |
 | OS | Ubuntu 22.04+ | Ubuntu 24.04 |

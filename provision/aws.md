@@ -116,7 +116,7 @@ The original path: a stock Ubuntu instance and a source build on SQLite. Works o
 | Region | `us-east-1` | (lowest pricing) |
 | OS | Ubuntu 24.04 LTS | free |
 
-Need more? Use `t3.large` (2 vCPU, 8 GB, ~$60/month).
+4 GB is the minimum and runs the platform with one or two agents. 8 GB is recommended: use `t3.large` (2 vCPU, 8 GB, ~$60/month).
 
 ## Create the Instance
 

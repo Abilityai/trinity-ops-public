@@ -20,7 +20,7 @@ gcloud config set project YOUR_PROJECT_ID
 | Region/Zone | `us-central1-c` | (lowest tier) |
 | OS | Ubuntu 24.04 LTS | free |
 
-Need more headroom? Use `e2-standard-2` (2 vCPU, 8 GB, ~$65/month).
+4 GB is the minimum and runs the platform with one or two agents. 8 GB is recommended: use `e2-standard-2` (2 vCPU, 8 GB, ~$65/month).
 
 ## Create the VM
 

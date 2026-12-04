@@ -144,7 +144,7 @@ Note: the backend port is not reachable from outside the box (the firewall drops
 | OS | Ubuntu 24.04 LTS | free |
 | Backups | weekly automated | +$4.80/month |
 
-Need more headroom? Use `s-2vcpu-8gb` ($48/month).
+4 GB is the minimum and runs the platform with one or two agents. 8 GB is recommended: use `s-4vcpu-8gb` ($48/month).
 
 ## Upload Your SSH Key
 

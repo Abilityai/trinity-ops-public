@@ -13,7 +13,7 @@ There are two ways in, and both run the same installer and end on the same hoste
 
 | Resource | Value |
 |----------|-------|
-| Plan | 8 GB RAM minimum (`vc2-4c-8gb` is what upstream measured on). Below that the first-boot script warns and installs anyway; agents and the platform then contend for memory |
+| Plan | 8 GB RAM recommended (`vc2-4c-8gb` is what upstream measured on). Below that the first-boot script warns and installs anyway; agents and the platform then contend for memory |
 | OS | Ubuntu 24.04 (the installer adds Docker from Docker's Ubuntu repository) |
 | Network | A public **IPv4** address. The certificate is issued for it |
 | Architecture | x86_64. The prebuilt images are `linux/amd64` only |
