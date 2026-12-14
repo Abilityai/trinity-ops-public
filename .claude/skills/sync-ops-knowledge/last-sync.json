@@ -1,20 +1,29 @@
 {
-  "last_commit": "6b971f6f2b708ffad89b7bf6787cbddb27da37b3",
-  "dev_tip": "6b971f6f2b708ffad89b7bf6787cbddb27da37b3",
-  "last_sync_date": "2026-11-17",
-  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/dev 6b971f6f2; VERSION 1.0.5-rc4; tags v1.0.5-rc3 aebf54286 (2026-11-15), v1.0.5-rc4 73d75e881 (2026-11-17); origin/main f70ebf6f2 still v1.0.0 + security backports)",
-  "baseline_before": "7820af282 (2026-11-15 sync)",
-  "commits_reviewed": 8,
-  "note": "User arg: 'from dev'. 8 non-merge commits (5 non-trivial) 7820af282..6b971f6f2, reviewed in the main context. No new routes, MCP tools, env vars, compose changes or migrations (Alembic head still 0124). No docs/releases/1.0.5.md yet. Enterprise pin a26e522. Next sync: when v1.0.5 is tagged/released on main, read docs/releases/1.0.5.md and reconcile the v1.0.5 notes block against it (items are [pre-range] up to this dev_tip); drop the 'rc4, no final tag' caveat in the block header.",
+  "last_commit": "8b1a8653ed7cbfb5081d482432092fdfb95a3247",
+  "dev_tip": "cd7912560aac3b31b2a33f971cd7432bedba1d1c",
+  "last_sync_date": "2026-12-14",
+  "instance_used": "local (a Trinity checkout, git objects only, no fetch: tags v1.0.5 87e21ffab (2026-11-17), v1.0.6 7acd06d62 (2026-12-05), v1.1.0 8b1a8653e (2026-12-11, on main, squash commit); dev cd7912560 has the same tree as v1.1.0; VERSION 1.1.0). No live instance was used.",
+  "baseline_before": "6b971f6f2 (2026-11-17 sync, dev at 1.0.5-rc4)",
+  "commits_reviewed": 275,
+  "note": "Target: the tree of tag v1.1.0. last_commit is the v1.1.0 commit on main; dev_tip is the dev commit with the identical tree, so the next sync from dev runs cd7912560..origin/dev. 275 non-merge commits 6b971f6f2..cd7912560 (229 after the docs/test/ci/chore filter), reviewed in the main context with mechanical diffs (compose files, .env.example, start.sh, update.sh, firewall and nginx render scripts, migrations, config.py, route decorators, MCP tool names, base-image pins) plus docs/releases/1.0.5.md, 1.0.6.md, 1.1.0.md and docs/user-docs/whats-new/v1.1.0.md. No research subagents. v1.0.5 final vs the previous anchor: the only non-docs difference is the DigitalOcean script's default tag, so the v1.0.5 block was reconciled, not rewritten. v1.0.6: no migration (head stays 0124), enterprise pin a26e522. v1.1.0: Alembic 0125-0127 (head 0127_operator_queue_raise_history), 15 routes added and none removed, 14 MCP tools added and none removed, enterprise pin 0487dbc (the gitlink in the v1.1.0 tag; the release notes at the tag still name dcc562e). Next sync: re-check the v1.1.0 known-issues item against the patch release that fixes them, and drop the 'hosted-gateway features not verified' item once upstream removes that note from docs/releases/1.1.0.md.",
   "changes_applied": [
-    "CLAUDE.md v1.0.5 block: header (dev 6b971f6f2, rc3/rc4 tags, enterprise pin a26e522); item 15 DO script default tag v1.0.5-rc4; new item 21 (#4483 fleet stale-base-image alert fleet_base_image_stale / base-image-stale-fleet- on trinity-system, env_unreadable wording; #4579 credential-ask addressing, role_cannot_open_agent)",
-    "CLAUDE.md: two v1.0.5 troubleshooting bullets (stale-image alert, role_cannot_open_agent); reserved-prefix note base-image-stale-fleet-",
-    "update SKILL: 8f [fleet-image] log check + 'Stale agents' user notice; enterprise pin a26e522; alembic-head comment rc4",
-    "diagnose SKILL: flag for the fleet stale-image alert / could-not-check log line"
+    "CLAUDE.md Update Trinity: v1.0.5 block header and item 1 heading reconciled with the released v1.0.5; new 'v1.0.6 upgrade notes' block (7 items: port change and --accept-port-change, five unpublished telemetry ports, emailed codes not in the log, archive link rules, deployed-templates scan, log lines and Slack 500, dev-shape 'did not verify'); new 'v1.1.0 upgrade notes' block (17 items: update and DB copy, stop/start every agent and image pins, migrations 0125-0127, rollback needs DB restore and #5078, default model and #5077, firewall rules #4755, host proxy #5150, /health schema gate and /health/ready, behaviour changes, runs and schedules, guardrail events, OpenCode, config keys, new routes and MCP tools, smaller items, known issues, hosted-gateway note)",
+    "CLAUDE.md corrections: Health Check (/health/ready, Vector asked in-container); file-sharing toggle location (Settings > Storage); Service Architecture rows for scheduler (no host port), redis (dev loopback only), vector (no host port since v1.0.6), new otel-collector row; security notes (telemetry ports, emailed code not in log); starter-fleet seed sentence and TRINITY_DEFAULT_SYSTEM_MANIFEST row; Database Backend and SQLite end-of-support framing; key table guardrail_events and 'v1.1.0 columns'; DigitalOcean script and Vultr releases/latest wording; rollback paragraph for v1.1.0; new troubleshooting section 'v1.0.6 / v1.1.0'; seven new env rows; Scripts Reference",
+    "update SKILL: 2a-bis SQLite opt-in wording; new 2d (telemetry ports, upstream --accept-port-change); 8b v1.1.0 image paragraph (Claude Code 2.1.322, OpenCode 1.18.32); 8f rc framing dropped; new 8g v1.0.6 / v1.1.0 notices; step 9 recreates vector and otel-collector; step 11 expected Alembic head 0127; summary rows",
+    "rollback SKILL: 'Rolling back from v1.0.6 to v1.0.5' and 'Rolling back from v1.1.0 (0125-0127) to v1.0.6' (three steps, #5078, no agent recreated, enterprise pin)",
+    "diagnose SKILL: /health/ready and in-container Vector health; checks for published telemetry ports, deployed-templates scan lines, [LoopHealth] lines, frontend header-buffer refusal; flag paragraph and summary line for v1.0.6 / v1.1.0",
+    "migrate-to-postgres SKILL: scope note names v1.0.5, v1.0.6 and v1.1.0",
+    "provision/digitalocean.md, aws.md, vultr.md: script versions per tag, upgrade notes for v1.0.5 / v1.0.6 / v1.1.0, source build no longer on SQLite, releases/latest wording",
+    "scripts/update.sh: header comment for v1.0.6 / v1.1.0; a read-only check that vector and otel-collector publish no host ports after the upgrade; a v1.1.0 notice (stop and start every agent, firewall unit, rollback needs the database)"
   ],
   "changes_skipped": [
-    "#4597 Workspace project header layout — UI only",
-    "docs(user-docs) syncs (#4596, deb71c173) — upstream docs, no ops lever beyond what item 21 records",
-    "Not live-tested: [fleet-image] log grep and alert text (read from origin/dev source)"
+    "Hosted-gateway features (assistant, private access, setup from an emailed link): recorded only as far as docs/releases/1.1.0.md states them; not verified for v1.1.0 by upstream",
+    "Workspace, Grid, Brain Orb, Projects and other UI-only changes: no ops lever beyond the behaviour-change item",
+    "Internal routes (scheduler-to-backend run-state and retry-dropped) and RUN_STATE_CHECK_TIMEOUT: scheduler internals, forwarded by no compose file",
+    "Alert id prefixes for the managed-hooks and restricted-schedule alerts, and the collector's network alias: left out; the release notes do not give them",
+    "Reserved-prefix paragraph ('On dev the ... scrub rows') and the 'rc range' qualifiers in the v1.0.5 security and troubleshooting sections: left as written",
+    "This repo's scripts/update.sh still stops on a SQLite install even when TRINITY_ALLOW_SQLITE=1 is set: logic not changed",
+    "Not live-tested: every command and log string added in this sync was read from the v1.1.0 tree, none was run against an instance. Upstream did not run an upgrade from v1.0.5 directly, of a SQLite install, or of a plain start.sh install on a v1.1.0 candidate",
+    "docs.ability.ai / trinity-docs drift: not checked (no web access in this sync)"
   ]
 }

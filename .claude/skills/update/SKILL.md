@@ -65,7 +65,7 @@ Only when the target checkout or image is **newer than v1.0.0** (`git show <targ
 ./scripts/run.sh "cd $TRINITY && sudo docker compose -f $COMPOSE run --rm backend python -m db.sqlite_to_postgres"
 ```
 
-Exit 1 usage · 2 rowcount mismatch · 3 schema drift · 4 load error / NUL byte / target already holds rows — **stop on any non-zero** and read `docs/migrations/SQLITE_TO_POSTGRES.md` on the server. A v1.0.0 hosted install that stayed on SQLite has an empty `DATABASE_URL=` line from 1.0.0's `start.sh`: delete it after the copy, or `start.sh` refuses again. Keep `trinity.db` until the result is checked; writes after the copy exist only in PostgreSQL. To stay on SQLite for one release instead: `DATABASE_URL=` **and** `TRINITY_ALLOW_SQLITE=1` in the server `.env` (warn the user it leaves Trinity in a later release). Ask the user before running the copy — it is the one irreversible-feeling step in this skill, even though the SQLite file is untouched.
+Exit 1 usage · 2 rowcount mismatch · 3 schema drift · 4 load error / NUL byte / target already holds rows — **stop on any non-zero** and read `docs/migrations/SQLITE_TO_POSTGRES.md` on the server. A v1.0.0 hosted install that stayed on SQLite has an empty `DATABASE_URL=` line from 1.0.0's `start.sh`: delete it after the copy, or `start.sh` refuses again. Keep `trinity.db` until the result is checked; writes after the copy exist only in PostgreSQL. To stay on SQLite instead: `DATABASE_URL=` **and** `TRINITY_ALLOW_SQLITE=1` in the server `.env` (announced "for this release only" in v1.0.5 and still honoured at v1.0.6 and v1.1.0; warn the user it leaves Trinity in a later release, and that upstream did not run an upgrade of a SQLite install on a v1.1.0 candidate). Ask the user before running the copy — it is the one irreversible-feeling step in this skill, even though the SQLite file is untouched.
 
 ### 2b. Pre-check `CREDENTIAL_ENCRYPTION_KEY` (v0.9.5, ent#435)
 
@@ -85,6 +85,18 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api
 ```
 
 If any of them operate agents, **stop and ask the user** which to raise before continuing. Raising is `PUT /api/users/{username}/role {"role":"operator"}` from an admin **JWT session** (keys refused) or Settings → Access. Runbook on the server after the pull: `docs/migrations/WORKSPACE_ONLY_USER_ROLE_2026-10.md`.
+
+### 2d. Telemetry ports and upstream's own update (v1.0.6, #4739) — only when the upgrade crosses v1.0.5 → v1.0.6 or later
+
+From v1.0.6 no compose file publishes `8686` (Vector API), `4317` / `4318` (OTLP), `8889` (collector metrics) or `13133` (collector health). Record what the host publishes **before** the upgrade:
+
+```bash
+./scripts/run.sh "sudo docker ps --format '{{.Names}}  {{.Ports}}' | grep -E 'vector|otel'"
+```
+
+Ask the user whether anything outside the Docker networks reads those ports: a monitor on `localhost:8686/health`, a kept copy of the older `verify-platform.sh`, a scraper on `:8889`, an exporter sending OTLP to `:4317` / `:4318`. Each reads "down" after the upgrade. The replacements: `docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health` for Vector; a container on the platform's Docker networks, or a port published in a compose override, for the collector.
+
+The change is in the compose files and `config/vector.yaml`, not in the images, so the checkout has to move (step 7 / the hosted tag checkout) and the two containers have to be **recreated** (step 9 on a source build; `start.sh --hosted` does it on a hosted install). If the user runs upstream's `trinity update` (`scripts/deploy/update.sh`) instead of this skill: from v1.0.5 it stops once before building, puts the checkout back and asks for `trinity update --accept-port-change`; `--check` does not warn about it and `--yes` stops the same way.
 
 ### 3. Check Running Executions
 
@@ -205,6 +217,8 @@ Adoption rules (v0.9.0, #1809 / #1860 / #1816): a **cold stop → start** of an 
 
 **Past v1.0.0 (v1.0.5) the image moves to Node 24** (#3886) and pins the routing env (ent#1001), forces Gemini usage stats off (ent#986), raises the default turn limit to 200 (ent#471), refuses nested `claude`/`codex`/`gemini` on gated agents (ent#1002), spawns non-owner turns with auto-memory off (#4156) and protects `setup.sh` from the orphan sweep (#4002). After the wave expect one `[startup] Node major changed (20 -> 24): cleared the npx cache` per agent; tell the user to run `npm rebuild` in any project `node_modules` that holds native addons, and that any proxy or base-URL keys in an agent's `.env` are now ignored (set them on the container instead). Pins still unchanged; no new `/health` fields. The scheduler image also moves to APScheduler 3.11.3 (#3940, DST infinite loop) — a source build gets it from step 8.
 
+**Crossing into v1.1.0 the wave is the release's main manual step** (upstream: "stop and start every agent after the update"). Image-side: Claude Code `2.1.281` → **`2.1.322`** (#4637; Sonnet 5.5, Haiku 5.5 and Fable 5.2 become selectable), OpenCode added as a runtime (`1.18.32`, #4663); `gemini-cli@0.62.0`, `@openai/codex@0.147.0` and Node 24 are unchanged. Until an agent is stopped and started it runs without: the skills and commands change (#4929 — Claude Code runs no shell line from a skill or a custom command), the new git-sync rules (#4753 — documents a person attaches in a chat or drops into the Workspace stay out of the agent's repository; an agent with auto-sync gets them at its next start or at the next Push from its page), and the new platform default model (#4758, Claude Sonnet 5.5 — only where no platform default was saved). v1.0.6 alone changes four log lines in the agent server (#4739); same wave. After the wave check `docker exec agent-x claude --version` (`2.1.322`).
+
 After the wave:
 
 ```bash
@@ -287,13 +301,13 @@ After step 11, check and tell the user (full detail: CLAUDE.md → Update Trinit
 # ent#1168: agents still publishing SSH on every interface (created before 1.0.5) — the boot sweep names them too
 ./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep -iE 'AGENT_SSH_BIND_ADDRESS|every interface' | tail -5; \
   for c in \$(sudo docker ps -a --format '{{.Names}}' | grep '^agent-'); do b=\$(sudo docker inspect -f '{{range \$p, \$v := .HostConfig.PortBindings}}{{if eq \$p \"22/tcp\"}}{{range \$v}}{{.HostIp}}{{end}}{{end}}{{end}}' \$c); case \"\$b\" in ''|0.0.0.0) echo \"\$c: SSH on every interface — recreate\";; esac; done; true"
-# #4483 (rc4): fleet stale-image check — first pass 25s after boot, then every 10 min. 'could not check' is not 'current'.
+# #4483: fleet stale-image check — first pass 25s after boot, then every 10 min. 'could not check' is not 'current'.
 ./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep '\[fleet-image\]' | tail -5; true"
 ```
 
 Tell the user:
-- **Stale agents** (#4483, rc4): if the check above logs `N stale agent(s)` or a base image that is `outdated`, one alert on `trinity-system`'s queue names the running agents still on the old image, or says the base image itself is older than the platform (step 8b was skipped or failed). Nothing is restarted for them: offer `/rebuild-agent` or `POST /api/ops/fleet/restart`; the alert ends itself once every agent is current.
-- **Database**: the instance now runs PostgreSQL (2a-bis). `trinity.db` and the `.copied-to-postgres` marker stay beside it; `scripts/backup.sh` now takes `pg_dump`s. **Enterprise instances**: 1.0.5-rc4 dev pins the submodule at `a26e522`.
+- **Stale agents** (#4483): if the check above logs `N stale agent(s)` or a base image that is `outdated`, one alert on `trinity-system`'s queue names the running agents still on the old image, or says the base image itself is older than the platform (step 8b was skipped or failed). Nothing is restarted for them: offer `/rebuild-agent` or `POST /api/ops/fleet/restart`; the alert ends itself once every agent is current.
+- **Database**: the instance now runs PostgreSQL (2a-bis). `trinity.db` and the `.copied-to-postgres` marker stay beside it; `scripts/backup.sh` now takes `pg_dump`s. **Enterprise instances**: v1.0.5 pins the submodule at `a26e522`.
 - **Agents wake by default** on every answered or cancelled ask and on every delegated-run ending — a billed turn each, fleet-wide. Offer `PUT …/operator-resume {"mode":"off"}` per agent or `wake_on_ending_default=false` for the fleet.
 - **Terms of use** are shown once to every browser sign-in; `PUT /api/terms {"required": false}` disables them. This skill's `POST /token` is not gated.
 - **External MCP access**: `enabled:false` means every off-box MCP client (including `/mcp` and the tunnel) is refused until Settings → MCP Keys turns it on. `MCP_BIND_ADDRESS` is absent from an upgraded `.env`, so `:8080` still binds every interface — suggest adding `MCP_BIND_ADDRESS=127.0.0.1` and recreating the mcp-server.
@@ -305,7 +319,41 @@ Tell the user:
 - **Privacy** (#4499): `DO_NOT_TRACK=1` now also turns off the help widget's report and Ask channels and `ask_trinity`; `BUG_REPORTING_ENABLED` / `ASK_TRINITY_ENABLED` switch them one by one. Claude Code agents on the new base image send Anthropic no telemetry (ent#1093).
 - **Models** (ent#1202): scheduled and wake turns now run on each agent's own stored model (seeded from its template at boot) instead of the platform default — expect a cost change on agents whose template names a model.
 - **Invites**: set `FRONTEND_URL` if `PUBLIC_CHAT_URL` is set, or share-invite emails carry no link (ent#1255).
-- Upstream now ships `scripts/deploy/update.sh` with `--check` / `--rollback`; use it for the next upgrade.
+- Upstream now ships `scripts/deploy/update.sh` (`trinity update` from the CLI) with `--check` / `--rollback`; use it for the next upgrade.
+
+### 8g. v1.0.6 / v1.1.0 notices (only when the target is newer than v1.0.5)
+
+After step 11, check and tell the user (full detail: CLAUDE.md → Update Trinity → "v1.0.6 upgrade notes" and "v1.1.0 upgrade notes"):
+
+```bash
+# v1.0.6 (#4739): the telemetry services publish no host ports — no line may show "->"
+./scripts/run.sh "sudo docker ps --format '{{.Names}}  {{.Ports}}' | grep -E 'vector|otel'"
+# Vector health is asked inside the container now
+./scripts/run.sh "sudo docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health"
+# v1.0.6 (#4756): links removed from the deployed-templates store at this start
+./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep 'deployed-templates scan' | tail -10; true"
+# v1.1.0 (#4809): readiness — database, Redis, Docker, and when each background loop last completed
+./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health/ready | jq '{status, checks}'"
+# v1.1.0 (#4677): event-loop probe — lines name what blocked a worker
+./scripts/run.sh "sudo docker logs trinity-backend --since 30m 2>&1 | grep '\[LoopHealth\]' | tail -5; true"
+# v1.1.0 (#4961, prod/hosted): a bad TRINITY_CLIENT_HEADER_BUFFER_SIZE stops the frontend at start
+./scripts/run.sh "sudo docker logs trinity-frontend --tail 20 2>&1 | grep 'render-nginx' || true"
+```
+
+Tell the user:
+- **Ports** (v1.0.6): if the first check still shows `->`, the two containers were not recreated — `sudo docker compose -f $COMPOSE up -d vector otel-collector`, then check again. Anything on the host that read `:8686` / `:8889` or sent OTLP to `:4317` / `:4318` needs the replacements from 2d.
+- **Emailed codes** (v1.0.6): a sign-in code is no longer printed to the backend log. Without an email provider the Login page says the code was not delivered and points at **Admin Login**; configure Resend or SMTP under Settings → Integrations.
+- **Stop and start every agent** (v1.1.0): the new image, the skills and commands change, the git-sync rules and the default model reach an agent only then (8b). Offer `/rebuild-agent` or `POST /api/ops/fleet/restart`. A skill or custom command that relied on a shell line needs a change.
+- **Default model** (v1.1.0, #4758): Claude Sonnet 5.5 where no platform default was saved; an agent with a model of its own keeps it. Known issue #5077: an agent that ran a chat turn before the update has that turn's model stored as its own — set its model by hand.
+- **Rollback** (v1.1.0): three migrations (`0125`–`0127`) ran, so a rollback needs the database restored first — see `/rollback`. Known issue #5078: the restore command upstream prints ends with one `pg_restore` error line about `transaction_timeout` and exit code 1 on the bundled PostgreSQL; the restore is complete.
+- **Provisioned hosts** (v1.1.0, #4755): the new host firewall rules apply at the next boot, or at once with `sudo systemctl restart trinity-docker-firewall`. A container that reached another container through a host-published port, and not by name on a shared network, loses that path.
+- **Public links** (v1.1.0, #5041 / #5052): a tab on an email link that was open before the update keeps its waiting line until it is reloaded; an API client must send the `session_token` on the `status` and `stream` calls, and a `session_id` of 1 to 128 characters of `A-Z a-z 0-9 _ -`.
+- **Local deploys** (v1.0.6, #4740 / #4935): an archive with a hard-link member, or with a symbolic link that resolves outside its root, is refused `400 INVALID_ARCHIVE`.
+- **Fresh installs differ** (v1.1.0, #4822): an empty `TRINITY_DEFAULT_SYSTEM_MANIFEST` now seeds the Company Brain and a Chief of Staff and no example fleet; `bundled` brings the starter fleet back. Existing installs are not affected.
+- **The agent's Sharing tab is gone** (v1.1.0): Settings › Channels and Settings › People; the dashboard opens in Grid for a person who never chose a view.
+- **Known issues at v1.1.0** are listed in CLAUDE.md (v1.1.0 notes, item 16) and in `docs/releases/1.1.0.md` on the server. The hosted-gateway features (the assistant, private access, setup from an emailed link) are not verified for v1.1.0 until upstream updates the production gateway.
+- **Enterprise instances**: v1.0.6 keeps the submodule pin (`a26e522`); v1.1.0 moves it to `0487dbc` (the commit the v1.1.0 tag carries).
+- Re-login and reconnect MCP clients.
 
 ### 9. Restart Services (source build only)
 
@@ -314,6 +362,8 @@ source .env
 TRINITY=${TRINITY_PATH:-~/trinity}
 COMPOSE=${COMPOSE_FILE:-docker-compose.prod.yml}
 ./scripts/run.sh "cd $TRINITY && sudo docker compose -f $COMPOSE up -d backend frontend mcp-server scheduler"
+# Crossing v1.0.5 → v1.0.6 or later (#4739): recreate the telemetry containers too, so they stop publishing host ports
+./scripts/run.sh "cd $TRINITY && sudo docker compose -f $COMPOSE up -d vector otel-collector"
 
 # If Cloudflare tunnel is running, restart it too
 TUNNEL=$(./scripts/run.sh "sudo docker ps --format '{{.Names}}' | grep trinity-cloudflared" | tr -d '[:space:]')
@@ -345,7 +395,9 @@ SCHED=$(./scripts/run.sh "sudo docker inspect trinity-scheduler --format='{{.Sta
 # ent#435: the secret-settings migration logs what it encrypted (and tells you to rotate); a refusal names MissingEncryptionKeyError
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 500 2>&1 | grep -E 'ent#435|MissingEncryptionKeyError' | tail -3"
 # PostgreSQL only: exactly ONE alembic head. Two ⇒ `upgrade head` applied nothing (0043/0044 fork; 0045 merges).
-# Expected head: 0100_admin_email_not_username at v1.0.0; 0124_execution_continues_execution_id at v1.0.5 (rc4).
+# Expected head: 0100_admin_email_not_username at v1.0.0; 0124_execution_continues_execution_id at v1.0.5 and v1.0.6;
+# 0127_operator_queue_raise_history at v1.1.0. Since v1.1.0 (#4809) /health itself answers 503 with
+# migrations.{current,head} when a PostgreSQL database is not at the head the image ships.
 ./scripts/run.sh "sudo docker exec trinity-backend alembic heads 2>/dev/null || echo '(sqlite — n/a)'"
 # #4175 (v1.0.5): a refused SQLite boot shows as a restart-looping backend with this line
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 200 2>&1 | grep -m1 'Refusing to start' || true"
@@ -388,7 +440,8 @@ Write to `$DEPLOY_FILE`:
 | Secret-settings migration | {not applicable / ran — ROTATE Settings-entered credentials / REFUSED (key missing)} |
 | Database | {sqlite / postgresql — same as before the upgrade? yes / NO} |
 | 1.0 notices | {not applicable / `user` accounts raised: … / ent#720 cleared n emails / capability grants needed for: … / peer-skill drift: n pairs / none} |
-| Post-1.0 notices | {not applicable / SQLite copied to PostgreSQL (exit 0) / external MCP access on|off / terms required / wakes on / proxy listener yes|no} |
+| 1.0.5 notices | {not applicable / SQLite copied to PostgreSQL (exit 0) / external MCP access on|off / terms required / wakes on / proxy listener yes|no} |
+| 1.0.6 / 1.1.0 notices | {not applicable / telemetry ports closed yes|NO / `/health/ready` ready|not_ready / agents restarted n of m / firewall unit restarted yes|n/a / model set by hand for: … / none} |
 | INTERNAL_API_SECRET | {OK / CRITICAL} |
 | Tunnel | {restarted / not present} |
 

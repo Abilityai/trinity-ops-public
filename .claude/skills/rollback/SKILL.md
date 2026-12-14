@@ -165,6 +165,19 @@ If the base image is also rolled back, check `git fetch` on a couple of agents a
 - **Data-only migrations that do not reverse:** `0111` cancelled superseded platform-alert rows and `0112` closed duplicate loop runs as `abandoned`; `0116` turned every operator-resume `0` into NULL (older code reads NULL as off, so the fleet is quiet again); `0118` wrote `mcp_external_access='true'` (older code ignores it); `0107` may have moved the default skills source to a newer tag (older code keeps it there).
 - **Wakes and terms** stop on the old code; `terms_acceptances` is ignored. The `ops_write` keys and `X-Trinity-Act-As-Agent` stop working (older code refuses the scope and ignores the header).
 
+**Rolling back from v1.0.6 to v1.0.5.** v1.0.6 has no migration, so there is no database to restore and the enterprise pin is the same (`a26e522`). The older compose files publish the Vector and OTel ports again (`8686`, `4317`, `4318`, `8889`, `13133`): if the instance stays on v1.0.5, close them at the cloud or network firewall (a host firewall such as `ufw` does not filter ports that Docker publishes).
+
+**Rolling back from v1.1.0 (`0125`–`0127`) to v1.0.6.** The update ran three migrations, so the database has to be restored first. Upstream's `trinity update --rollback` (`scripts/deploy/update.sh --rollback`) refuses at first and changes nothing; it prints three steps:
+1. stop the writers (`docker compose <-f …> stop backend scheduler`);
+2. restore the database from the copy taken before the update — `pre-update-<UTC date>-<time>.dump` in the backups directory on PostgreSQL (`/data/backups/` in the backend container), the `pre-migration-<ts>.db` copy on SQLite;
+3. `trinity update --rollback --db-restored`.
+
+Know these before starting:
+- **Known issue #5078:** on the bundled PostgreSQL the printed restore command ends with one `pg_restore` error line about `transaction_timeout` and exit code 1. The restore is complete. Go on with the third step.
+- **A rollback recreates no agent.** An agent that was restarted on v1.1.0 keeps the new image (Claude Code `2.1.322`) until its next stop and start.
+- **Enterprise instances:** the submodule pin goes back from `0487dbc` (the commit the v1.1.0 tag carries) to `a26e522`.
+- By hand (this skill's steps), take the same order: stop `backend scheduler`, restore the pre-update database, then check out `v1.0.6` and rebuild or re-pull. Afterwards the restored database should sit at `0124_execution_continues_execution_id`, the v1.0.6 head (bundled PostgreSQL: `docker exec trinity-postgres psql -U trinity -d trinity -c 'SELECT version_num FROM alembic_version'`).
+
 ### 10. Verify Health
 
 ```bash

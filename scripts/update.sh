@@ -20,6 +20,15 @@
 # scripts/deploy/update.sh (preflight, both-backend backup, port-drift abort,
 # published-URL verify, schema-aware --rollback). Prefer that one when the server
 # checkout has it; this script warns when it sees it.
+#
+# v1.0.6 (#4739): the compose files stop publishing the Vector and OTel ports
+# (8686, 4317, 4318, 8889, 13133). Upstream's update.sh stops once on that change
+# and wants --accept-port-change; this script makes no port comparison, so it
+# checks afterwards that the two containers were recreated without the ports.
+# v1.1.0: three migrations (0125-0127), a new agent image (stop and start every
+# agent) and new host firewall rules on provisioned hosts (#4755). A rollback
+# from v1.1.0 needs the database restored first. This script only prints those
+# notices — see CLAUDE.md → Update Trinity → v1.0.6 / v1.1.0 upgrade notes.
 
 set -e
 
@@ -168,6 +177,10 @@ IMG_VER=$(echo "$VER_JSON" | jq -r '.image_version // "?"' 2>/dev/null || echo "
 ENC_LOG=$(run "sudo docker logs trinity-backend --tail 500 2>&1 | grep -E 'ent#435|MissingEncryptionKeyError' | tail -2" 2>/dev/null || true)
 # PostgreSQL only: two alembic heads means `upgrade head` silently applied nothing (0043/0044 fork, merged by 0045)
 HEADS=$(run "sudo docker exec trinity-backend alembic heads 2>/dev/null | grep -c head" 2>/dev/null | tr -d '[:space:]' || echo 0)
+# v1.0.6 (#4739): a checkout whose compose file no longer names 8686:8686 publishes no
+# telemetry ports. A "->" on vector / otel-collector then means they were not recreated.
+TELEM_IN_COMPOSE=$(run "grep -c '8686:8686' $TRINITY/$COMPOSE 2>/dev/null" 2>/dev/null | tr -d '[:space:]' || echo "")
+TELEM_PUBLISHED=$(run "sudo docker ps --format '{{.Names}} {{.Ports}}' | grep -E 'vector|otel' | grep -c -- '->'" 2>/dev/null | tr -d '[:space:]' || echo 0)
 # ent#615 (v0.9.5): the git remote token scrub runs ~20s after each backend boot and logs
 # one counts-only report per running git agent. Wait for it (up to 30s), then pick out
 # the reports that rewrote something (→ rotate the platform token) or need a human
@@ -241,6 +254,31 @@ if [ "${REFUSES_SQLITE:-0}" != "0" ]; then
     echo -e "    clients need Settings → MCP Keys → External MCP access (ent#1101); every browser sign-in"
     echo -e "    sees the terms once (ent#1107). Details: CLAUDE.md → Update Trinity → v1.0.5 upgrade notes."
 fi
+# v1.0.6: telemetry ports closed? (#4739)
+if [ "${TELEM_IN_COMPOSE:-1}" = "0" ]; then
+    if [ -z "${TELEM_PUBLISHED}" ]; then
+        echo -e "  ${YELLOW}?${NC} Telemetry: could not read the published ports. Check by hand (no '->' expected since v1.0.6, #4739):"
+        echo -e "      sudo docker ps --format '{{.Names}}  {{.Ports}}' | grep -E 'vector|otel'"
+    elif [ "${TELEM_PUBLISHED}" -gt 0 ] 2>/dev/null; then
+        echo -e "  ${RED}✗${NC} vector / otel-collector still publish host ports (closed since v1.0.6, #4739). Recreate them:"
+        echo -e "      ./scripts/run.sh \"cd $TRINITY && sudo docker compose -f $COMPOSE up -d vector otel-collector\""
+        echo -e "    (ignore this if you publish them on purpose in a compose override)"
+    else
+        echo -e "  ${GREEN}✓${NC} Telemetry: no host ports published (v1.0.6+). Vector health is asked inside the container:"
+        echo -e "      docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health"
+    fi
+fi
+# v1.1.0: what is left to do by hand after the upgrade
+case "$VER" in
+    1.1|1.1.*|1.1-*)
+        echo -e "  ${YELLOW}⚠${NC} v1.1.0: stop and start EVERY agent — the new agent image, the skills/commands change (#4929),"
+        echo -e "    the git-sync rules (#4753) and the default model (#4758) reach an agent only then. On a"
+        echo -e "    provisioned host the new firewall rules apply at next boot, or now with:"
+        echo -e "      sudo systemctl restart trinity-docker-firewall        (#4755)"
+        echo -e "    A rollback from v1.1.0 needs the database restored first (/rollback; known issue #5078)."
+        echo -e "    Details: CLAUDE.md → Update Trinity → v1.1.0 upgrade notes."
+        ;;
+esac
 if [ "${BASE_CHANGED:-0}" = "hosted" ]; then
     echo -e "\n  ${YELLOW}⚠${NC} Hosted: the agent base image was re-pulled. Agents adopt it on a cold stop/start"
     echo -e "    (Operating Room -> Restart All, or /rebuild-agent). Then: docker logs agent-x | grep GUARDRAILS:"
