@@ -87,7 +87,7 @@ docker compose -f docker-compose.hosted.yml ps     # status
 ./scripts/deploy/start.sh --hosted                 # start, and apply .env changes
 ```
 
-Upgrade: pin the new release in `.env`, check out the matching tag, re-run `start.sh --hosted` (or `scripts/update.sh` from this repo, which does the last two). Re-rendering Caddy after a `PRIVATE_NETWORK_CIDRS` change must name this cloud: `start.sh --provision --cloud aws --caddy-only`.
+Upgrade: pin the new release in `.env`, check out the matching tag, re-run `start.sh --hosted` (or `scripts/update.sh` from this repo, which does the last two). Re-rendering Caddy after a `PRIVATE_NETWORK_CIDRS` change must name this cloud: `start.sh --provision --cloud aws --caddy-only`. Release notes that matter on such an instance: from v1.0.6 the stack publishes no Vector or OTel ports (`8686`, `4317`, `4318`, `8889`, `13133`) — ask Vector inside its container (`docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health`), and upstream's own `trinity update` stops once on that change and asks for `--accept-port-change`. After reaching v1.1.0, **stop and start every agent** (new agent image), and the new host firewall rules apply at the next boot or at once with `sudo systemctl restart trinity-docker-firewall` (#4755). A rollback from v1.1.0 needs the database restored first (`/rollback`).
 
 Back up `/opt/trinity/.env` (`CREDENTIAL_ENCRYPTION_KEY`, `POSTGRES_PASSWORD`). Nightly database dumps land in `/opt/trinity/trinity-data/backups/`, on the instance's own disk: take EBS snapshots as well.
 
@@ -105,7 +105,7 @@ BACKEND_PORT=8000
 
 ## Manual install (source build)
 
-The original path: a stock Ubuntu instance and a source build on SQLite. Works on v0.9.5 and needs less memory.
+The original path: a stock Ubuntu instance and a source build on SQLite. Works on v0.9.5 and needs less memory. From v1.0.5 on every compose file runs the bundled PostgreSQL and an install with SQLite data is refused at start unless it opts to stay (#4175), so a source build of a current release (v1.1.0) runs on PostgreSQL.
 
 ## Recommended Specs
 

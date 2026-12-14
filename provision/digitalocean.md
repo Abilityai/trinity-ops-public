@@ -15,7 +15,7 @@ doctl account get               # Verify auth
 
 Upstream ships `scripts/deploy/trinity-do-create.sh` (#2380 / #2707). The user guide is at https://docs.ability.ai/getting-started/deploying/digitalocean; its source is `app/getting-started/deploying/digitalocean/page.tsx` in the `trinity-docs` repo.
 
-**Two versions of the script are in circulation.** Fetched from the `v0.9.5` tag it asks for a Claude subscription token and registers it for you. Fetched from `v1.0.0` or later (#2867) it does not: there are three questions instead of four, the droplet's user-data carries only the admin password, and you connect Claude in the browser after signing in. A 1.0 droplet also runs on the bundled PostgreSQL (#3159) rather than SQLite. Where the two differ, both are described below. **A third version is on `dev`/`main` (post-1.0.0, #3799, unreleased):** it asks only for a region and a name, puts no password in the droplet's user-data (`ADMIN_PASSWORD_SOURCE=browser`), and you create the admin at `https://<ip>/setup` on first visit — the same squat window as the 1-Click image, so open it right after the script finishes. Always fetch the script by release tag to get the behaviour described here.
+**Two versions of the script are in circulation.** Fetched from the `v0.9.5` tag it asks for a Claude subscription token and registers it for you. Fetched from `v1.0.0` or later (#2867) it does not: there are three questions instead of four, the droplet's user-data carries only the admin password, and you connect Claude in the browser after signing in. A 1.0 droplet also runs on the bundled PostgreSQL (#3159) rather than SQLite. Where the two differ, both are described below. **A third version ships from `v1.0.5` on (#3799), `v1.0.6` and `v1.1.0` included:** it asks only for a region and a name, puts no password in the droplet's user-data (`ADMIN_PASSWORD_SOURCE=browser`), and you create the admin at `https://<ip>/setup` on first visit — the same squat window as the 1-Click image, so open it right after the script finishes. Always fetch the script by release tag to get the behaviour described here.
 
 ### Before you run it
 
@@ -23,7 +23,7 @@ Upstream ships `scripts/deploy/trinity-do-create.sh` (#2380 / #2707). The user g
 |------|-----|
 | `doctl`, signed in | `brew install doctl` (Linux/WSL: DigitalOcean's install guide). Create an API token with **Write** scope at cloud.digitalocean.com/account/api/tokens, then `doctl auth init`. The script checks both before asking anything. |
 | Claude subscription token | Claude Pro or Max. In another terminal run `claude setup-token` and copy the **`sk-ant-oat01-…`** value. Claude Code is needed for this step (WSL on Windows). The v0.9.5 script asks for it and rejects an `sk-ant-api03-…` API key. A later script never asks: you paste the token **or** an Anthropic API key into the browser's "Connect Claude" step. |
-| A password | 12+ characters, and it may **not start with** `password`, `admin`, `trinity`, `changeme` or `letmein`. Use mixed case, digits and symbols. The username is always `admin`. |
+| A password | 12+ characters, and it may **not start with** `password`, `admin`, `trinity`, `changeme` or `letmein`. Use mixed case, digits and symbols. The username is always `admin`. The `v1.0.5` and later script does not ask for it: you set it in the browser at `/setup`. |
 | Budget | About **$48/month** (`s-4vcpu-8gb`; hosted mode needs 8 GB) until you destroy the droplet. |
 
 ### Run
@@ -32,7 +32,7 @@ Upstream ships `scripts/deploy/trinity-do-create.sh` (#2380 / #2707). The user g
 bash <(curl -fsSL https://raw.githubusercontent.com/abilityai/trinity/<tag>/scripts/deploy/trinity-do-create.sh)
 ```
 
-`<tag>` is the release you want, e.g. `v1.0.0`, and the script deploys that same tag as its default `TRINITY_IMAGE_TAG`. Use a release tag, never an `-rc` one: the pre-release rc4 **1-Click image** never served HTTPS (#2862, fixed in v0.9.5). Override the tag with `TRINITY_IMAGE_TAG=… bash <(…)`. At `v1.0.0` the script's default tag is `v1.0.0`. The live DigitalOcean 1-Click listing (`marketplace.digitalocean.com/apps/trinity`) is the other route; it lets you pick a plan below the 4 GB / 2 vCPU minimum (#3009), so choose at least that size.
+`<tag>` is the release you want, e.g. `v1.1.0`, and the script deploys that same tag as its default `TRINITY_IMAGE_TAG`. Use a release tag, never an `-rc` one: the pre-release rc4 **1-Click image** never served HTTPS (#2862, fixed in v0.9.5). Override the tag with `TRINITY_IMAGE_TAG=… bash <(…)`. The default follows the tag the script is fetched at: `v1.0.0`, `v1.0.5`, `v1.0.6`, `v1.1.0`. The live DigitalOcean 1-Click listing (`marketplace.digitalocean.com/apps/trinity`) is the other route; it lets you pick a plan below the 4 GB / 2 vCPU minimum (#3009), so choose at least that size.
 
 Prompts, in order:
 1. Password, then the same password again. Secrets are read with `read -rs`, so they are not echoed and stay out of shell history.
@@ -41,13 +41,15 @@ Prompts, in order:
 4. Droplet name (default `trinity`).
 5. A summary showing the cost, answered `y/N`.
 
+The `v1.0.5` and later script skips prompts 1 and 2: region, name, then `Create it? [y/N]`. The admin is created in the browser at `https://<ip>/setup` on first visit.
+
 ### What happens
 
 - **On your machine:** the user-data is written to a 0600 temp file and deleted on exit. A snap-installed `doctl` gets that file under `$HOME`, because snap gives it a private `/tmp`. The script attaches every SSH key already on your DigitalOcean account, then creates an Ubuntu 24.04 `s-4vcpu-8gb` droplet.
 - **On the droplet's first boot** (logged to `/var/log/trinity-install.log`):
   1. Clone `<tag>` into `/opt/trinity`.
   2. Run `start.sh --provision --cloud digitalocean --hosted --unattended`: Docker CE; Caddy (pinned 2.11.4) serving **HTTPS on the bare IP** with a short-lived (~6-day, auto-renewed) Let's Encrypt certificate; ufw on 22/80/443; the `TRINITY-FW` Docker firewall, so no published port is reachable off-box and containers cannot reach the metadata service; then the prebuilt GHCR images with `TRINITY_IMAGE_TAG` pinned in `.env`.
-  3. The admin is created from your password, so there is **no browser-claim window**, unlike the Marketplace 1-Click image.
+  3. The admin is created from your password, so there is **no browser-claim window**, unlike the Marketplace 1-Click image. (Scripts up to `v1.0.0`. From `v1.0.5` on the script sends no password and the admin is claimed in the browser, so open `https://<ip>/setup` right after the script finishes.)
   4. v0.9.5 script only: register your token as subscription `claude-subscription` and attach it to every seeded agent. Agents created later pick it up automatically. A later script skips this and finishes with `=== Trinity is ready at https://<ip> ===`.
 - **Back on your machine:** it polls `https://<ip>/` with full certificate verification. That takes about 6 minutes; after **15 minutes** it gives up and prints recovery steps.
 
@@ -68,6 +70,11 @@ sudo ./scripts/deploy/start.sh --hosted
 ```
 
 `scripts/update.sh` in this repo does the checkout and the start once the tag is pinned. Never use `docker compose pull` or `down`. Upgrading a v0.9.5 droplet across #3159 keeps it on SQLite: `start.sh` writes an empty `DATABASE_URL=` and starts an idle `trinity-postgres` beside it. Do not delete that line.
+
+Upgrading further:
+- **To v1.0.5 or later** a droplet that still runs SQLite is refused at start until its data is copied to PostgreSQL (#4175) — see `/update` step 2a-bis before moving the tag.
+- **To v1.0.6 or later** the stack stops publishing the Vector and OTel ports (`8686`, `4317`, `4318`, `8889`, `13133`). Until the droplet is updated, close them at the cloud firewall; afterwards anything on the box that read `localhost:8686/health` must ask inside the container instead (`docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health`). Upstream's own `trinity update` stops once on this change and asks for `--accept-port-change`.
+- **To v1.1.0**: three migrations run at start; afterwards **stop and start every agent** (new agent image), and the new host firewall rules apply at the next boot or at once with `sudo systemctl restart trinity-docker-firewall` (#4755). A rollback needs the database restored first — see `/rollback`.
 
 ### Custom domain (optional)
 

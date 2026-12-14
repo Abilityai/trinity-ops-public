@@ -23,7 +23,13 @@ ls -la .env scripts/run.sh 2>/dev/null
 source .env
 ./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health"
 ./scripts/run.sh "sudo docker inspect trinity-scheduler --format='{{.State.Health.Status}}' 2>/dev/null || echo 'not found'"
+# v1.1.0 (#4809): readiness — database, Redis, Docker, and when each background loop last completed (404 on older releases)
+./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health/ready | jq -c '{status, checks, loops}' 2>/dev/null || true"
+# Vector: asked inside the container (its :8686 is not published on the host since v1.0.6)
+./scripts/run.sh "sudo docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health 2>/dev/null || echo 'vector: no answer'"
 ```
+
+On v1.1.0 with PostgreSQL, `/health` answering 503 with `migrations: {current, head}` means the database is not at the Alembic head the image ships — read the backend log for the migration that did not complete. `"schema": "unverified"` on a 200 means the database could not be asked at that moment, not that the schema is wrong.
 
 ### 3. Recent Backend Errors
 
@@ -83,6 +89,15 @@ source .env
 ./scripts/run.sh "for c in \$(sudo docker ps --format '{{.Names}}' | grep '^agent-'); do sudo docker logs \$c 2>&1 | grep -qE 'could not pin the routing env|Node major changed' && echo \"\$c: \$(sudo docker logs \$c 2>&1 | grep -mE1 'could not pin the routing env|Node major changed')\"; done; true"
 # v1.0.5 ent#1168: agents whose SSH port is still published on every interface (pre-1.0.5 containers, until recreated)
 ./scripts/run.sh "for c in \$(sudo docker ps -a --format '{{.Names}}' | grep '^agent-'); do b=\$(sudo docker inspect -f '{{range \$p, \$v := .HostConfig.PortBindings}}{{if eq \$p \"22/tcp\"}}{{range \$v}}{{.HostIp}}{{end}}{{end}}{{end}}' \$c); case \"\$b\" in ''|0.0.0.0) echo \"\$c: SSH on every interface\";; esac; done; true"
+# v1.0.6 (#4739): the telemetry services publish no host ports. A "->" here = the instance is older than v1.0.6,
+# or the two containers were not recreated after the upgrade (compose up -d vector otel-collector)
+./scripts/run.sh "sudo docker ps --format '{{.Names}}  {{.Ports}}' | grep -E 'vector|otel'"
+# v1.0.6 (#4756): links removed from the deployed-templates store at backend start ('could not remove' = it stays)
+./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep 'deployed-templates scan' | tail -5; true"
+# v1.1.0 (#4677): event-loop probe — what blocked a backend worker, and slow background cycles
+./scripts/run.sh "sudo docker logs trinity-backend --since 24h 2>&1 | grep '\[LoopHealth\]' | grep -v 'probe started' | tail -10; true"
+# v1.1.0 (#4961, prod/hosted): a frontend that will not start because of TRINITY_CLIENT_HEADER_BUFFER_SIZE
+./scripts/run.sh "sudo docker logs trinity-frontend --tail 50 2>&1 | grep 'refusing to start' | tail -3; true"
 ```
 
 v1.0.5 access checks (admin token; every route 404s on v1.0.0): the off-box MCP switch (ent#1101 — `enabled:false` means this agent's own MCP key is refused from off-box), the terms gate (ent#1107), the queue-stall threshold (#4267), and whether the ops key's owner is still an admin (#3180 — a 403 `ops_owner_not_admin` from the key itself is the symptom):
@@ -101,6 +116,8 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api
 ```
 
 Flag: a pending `base-image-stale-fleet-` item on `trinity-system` or a `[fleet-image] N stale agent(s)` / `could not check` line in the backend log (v1.0.5 rc4, #4483 — `sudo docker logs trinity-backend 2>&1 | grep '\[fleet-image\]' | tail -5`; stale agents need a stop/start, `could not check` means the verdict is unknown, not clean), any agent listed with SSH on every interface (v1.0.5 — recreate it), any `guardrails_registration` or `skill_gate_hook` other than `ok` (a `null` pair means the agent is still on a pre-pin base image), any `ent#720 duplicate sign-in email` line (that account lost email sign-in), repeated `capability_refused` (an orchestrator agent needs a grant — CLAUDE.md → Self-change grants), any `no` policy, any `GUARDRAILS: ERROR`, any `did not apply the per-spawn credential` (#3470, old image), a non-empty peer-skill drift list (grant or accept the refusals — CLAUDE.md → Peer skill grants), a `user` account that operates agents (raise it to `operator`), any diagnostics events, a non-trivial parked/recovered count, any agent whose remote still carries a credential, or any sweep report with `refused` > 0, `gitmodules_hits` > 0 (**rotate the platform token**) or `root_readable` 0.
+
+Flag (v1.0.6 / v1.1.0): a `vector` or `otel` line that still shows `->` (the telemetry ports are still published — recreate the two containers, and until then close 8686, 4317, 4318, 8889 and 13133 at the cloud or network firewall); a `deployed-templates scan: could not remove link` line; `[LoopHealth] event loop blocked` lines that repeat with the same code location (report the location upstream; the thresholds are `EVENT_LOOP_STALL_THRESHOLD_MS` / `LOOP_TICK_WARN_MS`); a `render-nginx: … refusing to start` line (fix `TRINITY_CLIENT_HEADER_BUFFER_SIZE`: `8k`, `16k`, `32k` or `64k`); `/health/ready` answering `not_ready` (`checks` holds `database`, `redis` and `docker` — `ok` when they answer — and `schema`: `at_head`, `behind` or `unknown`); on v1.1.0, running agents whose `claude --version` is below `2.1.322` (not stopped and started since the update — they run without the skills and commands change, the git-sync rules and the new default model); a managed-hooks alert in the operator queue (v1.1.0, #4743: the named agent reports that Claude Code is not applying Trinity's managed hooks, and restricted turns are refused for it).
 
 ### 6. Disk Space
 
@@ -139,7 +156,7 @@ else
     # Hosted on SQLite after #3159: the selector must be an EMPTY line, never absent
     ./scripts/run.sh "grep -q 'container_name: trinity-postgres' ${TRINITY_PATH:-~/trinity}/${COMPOSE_FILE:-docker-compose.prod.yml} && (grep -qE '^DATABASE_URL=' ${TRINITY_PATH:-~/trinity}/.env && echo 'hosted selector ok' || echo 'WARNING: hosted compose bundles PostgreSQL and .env has no DATABASE_URL line — the next compose up boots an EMPTY PostgreSQL'); true"
     # v1.0.5 (#4175): a SQLite install is refused at the NEXT upgrade unless copied first (python -m db.sqlite_to_postgres)
-    ./scripts/run.sh "grep -q 'Refusing to start: SQLite' ${TRINITY_PATH:-~/trinity}/scripts/deploy/start.sh 2>/dev/null && echo 'WARNING: this checkout refuses SQLite — copy the data to PostgreSQL before starting (CLAUDE.md → Update Trinity → post-1.0.0 notes)'; true"
+    ./scripts/run.sh "grep -q 'Refusing to start: SQLite' ${TRINITY_PATH:-~/trinity}/scripts/deploy/start.sh 2>/dev/null && echo 'WARNING: this checkout refuses SQLite — copy the data to PostgreSQL before starting (CLAUDE.md → Update Trinity → v1.0.5 notes)'; true"
 fi
 ```
 
@@ -196,6 +213,8 @@ source .env
 **Agent runtime (v0.9.5+)**: restart policy {n agents still `no`}, guardrails {verified / n ERROR; /health registration ok / n not ok / n old image}, wedge diagnostics {n events}, parked calls {n}, git remotes {clean / n with credential; sweep refused/gitmodules/unreadable}, sync-health {ok / errors}
 
 **v1.0.5 (if applicable)**: database {PostgreSQL / SQLite — refused at next upgrade}, external MCP access {on / off}, terms {required / off}, wakes since boot {n}, queue stalls {n}, routing-env pin failures {n agents}, skills source {held / moved to <tag>}
+
+**v1.0.6 / v1.1.0 (if applicable)**: telemetry ports {not published / STILL PUBLISHED}, Vector {ok / no answer}, readiness {ready / not_ready: <check>}, event-loop stalls {n lines, top location}, agents on the pre-1.1.0 image {n}, managed-hooks alert {none / agents named}
 
 ### Recommendations
 {Specific next steps based on findings}

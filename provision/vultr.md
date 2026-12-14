@@ -55,7 +55,7 @@ First boot takes about 4 minutes (apt plus a ~1.6 GB image pull).
 
 **Open `https://<ip>` as soon as it is up.** The first person to open it creates the admin account, and until someone does, anyone who finds the address can. A never-opened instance that shows a login page instead of the create-admin form was claimed by someone else: destroy it and start again.
 
-Since v1.0.0 (2026-10-20) `releases/latest` resolves to a release whose `start.sh` accepts `--cloud vultr`, so this path completes. Before that it could not: v0.9.5 rejects the flag.
+Since v1.0.0 (2026-10-20) `releases/latest` resolves to a release whose `start.sh` accepts `--cloud vultr`, so this path completes. Before that it could not: v0.9.5 rejects the flag. `releases/latest` skips pre-releases and follows each new release, so an instance created later installs a newer version than one created earlier (v1.1.0 was released 2026-12-11): read `/etc/trinity/release` to see which one a given instance got.
 
 ## If first boot fails
 
@@ -84,7 +84,7 @@ docker compose -f docker-compose.hosted.yml ps     # status
 ./scripts/deploy/start.sh --hosted                 # start, and apply .env changes
 ```
 
-Upgrade: pin the new release in `.env`, check out the matching tag, re-run `start.sh --hosted` (or `scripts/update.sh` from this repo, which does the last two).
+Upgrade: pin the new release in `.env`, check out the matching tag, re-run `start.sh --hosted` (or `scripts/update.sh` from this repo, which does the last two). Release notes that matter on such an instance: from v1.0.6 the stack publishes no Vector or OTel ports (`8686`, `4317`, `4318`, `8889`, `13133`) — ask Vector inside its container (`docker exec trinity-vector wget -q -O - http://127.0.0.1:8686/health`), and upstream's own `trinity update` stops once on that change and asks for `--accept-port-change`. After reaching v1.1.0, **stop and start every agent** (new agent image), and the new host firewall rules apply at the next boot or at once with `sudo systemctl restart trinity-docker-firewall` (#4755). A rollback from v1.1.0 needs the database restored first (`/rollback`).
 
 Back up `/opt/trinity/.env`. It holds `CREDENTIAL_ENCRYPTION_KEY` and `POSTGRES_PASSWORD`, the only password that opens the database volume. Nightly database dumps land in `/opt/trinity/trinity-data/backups/`, on the instance's own disk: take Vultr snapshots as well.
 
