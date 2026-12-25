@@ -100,7 +100,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api
 curl -s -H "Authorization: Bearer $TOKEN" http://$HOST:${BACKEND_PORT:-8000}/api/users | jq -r '.[] | select(.role=="user") | .username'
 ```
 
-Flag: a pending `base-image-stale-fleet-` item on `trinity-system` or a `[fleet-image] N stale agent(s)` / `could not check` line in the backend log (v1.0.5 rc4, #4483 — `sudo docker logs trinity-backend 2>&1 | grep '\[fleet-image\]' | tail -5`; stale agents need a stop/start, `could not check` means the verdict is unknown, not clean), any agent listed with SSH on every interface (v1.0.5 — recreate it), any `guardrails_registration` or `skill_gate_hook` other than `ok` (a `null` pair means the agent is still on a pre-pin base image), any `ent#720 duplicate sign-in email` line (that account lost email sign-in), repeated `capability_refused` (an orchestrator agent needs a grant — CLAUDE.md → Self-change grants), any `no` policy, any `GUARDRAILS: ERROR`, any `did not apply the per-spawn credential` (#3470, old image), a non-empty peer-skill drift list (grant or accept the refusals — CLAUDE.md → Peer skill grants), a `user` account that operates agents (raise it to `operator`), any diagnostics events, a non-trivial parked/recovered count, any agent whose remote still carries a credential, or any sweep report with `refused` > 0, `gitmodules_hits` > 0 (**rotate the platform token**) or `root_readable` 0.
+Flag: a pending `base-image-stale-fleet-` item on `trinity-system` or a `[fleet-image] N stale agent(s)` / `could not check` line in the backend log (v1.0.5, #4483 — `sudo docker logs trinity-backend 2>&1 | grep '\[fleet-image\]' | tail -5`; stale agents need a stop/start, `could not check` means the verdict is unknown, not clean), any agent listed with SSH on every interface (v1.0.5 — recreate it), any `guardrails_registration` or `skill_gate_hook` other than `ok` (a `null` pair means the agent is still on a pre-pin base image), any `ent#720 duplicate sign-in email` line (that account lost email sign-in), repeated `capability_refused` (an orchestrator agent needs a grant — CLAUDE.md → Self-change grants), any `no` policy, any `GUARDRAILS: ERROR`, any `did not apply the per-spawn credential` (#3470, old image), a non-empty peer-skill drift list (grant or accept the refusals — CLAUDE.md → Peer skill grants), a `user` account that operates agents (raise it to `operator`), any diagnostics events, a non-trivial parked/recovered count, any agent whose remote still carries a credential, or any sweep report with `refused` > 0, `gitmodules_hits` > 0 (**rotate the platform token**) or `root_readable` 0.
 
 ### 6. Disk Space
 
@@ -134,11 +134,18 @@ if [[ "$DB_URL" == postgresql://* ]]; then
     # One head expected; two means migrations are silently not applying
     ./scripts/run.sh "sudo docker exec trinity-backend alembic heads"
     ./scripts/run.sh "sudo docker ps --format '{{.Names}}' | grep -qx trinity-postgres && sudo docker exec trinity-postgres pg_isready -h 127.0.0.1 -U trinity -d trinity || echo 'external PostgreSQL — check it with your provider tooling'"
+elif [[ -z "$DB_URL" ]] && ! ./scripts/run.sh "sudo docker exec trinity-backend test -s /data/trinity.db" >/dev/null 2>&1; then
+    # No URL and no readable trinity.db: the backend is stopped or refusing to start, or this is v1.0.5+ where
+    # PostgreSQL is the only backend. Do NOT fall into the SQLite branch — check the bundled server instead.
+    echo "Backend did not report a database (stopped, refusing to start, or no trinity.db). Checking the bundled PostgreSQL:"
+    ./scripts/run.sh "sudo docker ps --format '{{.Names}}' | grep -qx trinity-postgres && sudo docker exec trinity-postgres pg_isready -h 127.0.0.1 -U trinity -d trinity || echo 'no trinity-postgres container — neither backend found'"
+    ./scripts/run.sh "sudo docker logs trinity-backend --tail 200 2>&1 | grep -m1 'Refusing to start' || true"
 else
     ./scripts/run.sh "sudo docker exec trinity-backend python3 -c \"import sqlite3; c=sqlite3.connect('file:/data/trinity.db?mode=ro',uri=True); print(c.execute('PRAGMA integrity_check').fetchone()[0])\""
     # Hosted on SQLite after #3159: the selector must be an EMPTY line, never absent
     ./scripts/run.sh "grep -q 'container_name: trinity-postgres' ${TRINITY_PATH:-~/trinity}/${COMPOSE_FILE:-docker-compose.prod.yml} && (grep -qE '^DATABASE_URL=' ${TRINITY_PATH:-~/trinity}/.env && echo 'hosted selector ok' || echo 'WARNING: hosted compose bundles PostgreSQL and .env has no DATABASE_URL line — the next compose up boots an EMPTY PostgreSQL'); true"
-    # v1.0.5 (#4175): a SQLite install is refused at the NEXT upgrade unless copied first (python -m db.sqlite_to_postgres)
+    # v1.0.5 (#4175): a SQLite install is refused at the NEXT upgrade unless copied first (python -m db.sqlite_to_postgres);
+    # v1.1.1 (#5236) has no TRINITY_ALLOW_SQLITE escape hatch at all
     ./scripts/run.sh "grep -q 'Refusing to start: SQLite' ${TRINITY_PATH:-~/trinity}/scripts/deploy/start.sh 2>/dev/null && echo 'WARNING: this checkout refuses SQLite — copy the data to PostgreSQL before starting (CLAUDE.md → Update Trinity → post-1.0.0 notes)'; true"
 fi
 ```

@@ -36,7 +36,7 @@ ls -la .env scripts/run.sh 2>/dev/null
 ```bash
 source .env
 # Backend healthy
-./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health" | grep -q ok || { echo "ABORT: backend unhealthy"; exit 1; }
+./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health" | grep -q '"healthy"' || { echo "ABORT: backend unhealthy"; exit 1; }  # body is {"status":"healthy",…}; v1.1.0+ answers 503 "unhealthy" when the schema is behind
 
 # Recreate function importable (confirms Trinity version supports this)
 ./scripts/run.sh "sudo docker exec trinity-backend python3 -c 'from services.agent_service.lifecycle import recreate_container_with_updated_config; print(\"ok\")'" | grep -q ok || { echo "ABORT: Trinity backend missing recreate_container_with_updated_config"; exit 1; }

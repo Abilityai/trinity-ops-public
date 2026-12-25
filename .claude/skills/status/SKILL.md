@@ -34,7 +34,7 @@ source .env
 ./scripts/run.sh "curl -s http://localhost:${BACKEND_PORT:-8000}/health"
 ```
 
-Report: ✓ if `{"status":"ok"}`, ✗ if unreachable.
+Report: ✓ if `{"status":"healthy", …}`, ✗ if unreachable. Since v1.1.0 (#4809) a **503 `{"status":"unhealthy","migrations":{…}}`** means the database schema is behind the image (report it as "schema behind", not "down"), and `GET /health/ready` names which dependency is failing (`checks.database|redis|docker|schema`).
 
 ### 4. Check Scheduler Health
 
