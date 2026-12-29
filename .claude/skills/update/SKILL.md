@@ -67,13 +67,14 @@ Only when the target checkout or image is **newer than v1.0.0** (`git show <targ
 
 Exit 1 usage · 2 rowcount mismatch · 3 schema drift · 4 load error / NUL byte / target already holds rows — **stop on any non-zero** and read `docs/migrations/SQLITE_TO_POSTGRES.md` on the server. A v1.0.0 hosted install that stayed on SQLite has an empty `DATABASE_URL=` line from 1.0.0's `start.sh`: delete it after the copy, or `start.sh` refuses again. Keep `trinity.db` until the result is checked; writes after the copy exist only in PostgreSQL. To stay on SQLite for one release instead (**target v1.0.5–v1.1.0 only; v1.1.1 retired the switch, #5236**): `DATABASE_URL=` **and** `TRINITY_ALLOW_SQLITE=1` in the server `.env`. Ask the user before running the copy — it is the one irreversible-feeling step in this skill, even though the SQLite file is untouched.
 
-### 2a-ter. Crossing v1.0.6, v1.1.0 or v1.1.1 — read before starting
+### 2a-ter. Crossing v1.0.6, v1.1.0, v1.1.1 or v1.1.2 — read before starting
 
-Full detail: CLAUDE.md → Update Trinity → the v1.0.6 / v1.1.0 / v1.1.1 upgrade notes.
+Full detail: CLAUDE.md → Update Trinity → the v1.0.6 / v1.1.0 / v1.1.1 / v1.1.2 upgrade notes.
 
 - **From v1.0.5 or earlier to v1.0.6 or later:** upstream's `scripts/deploy/update.sh` (`trinity update`) stops once with `the target would change where services are published` and `MOVED … -> [none]` lines, because `vector` and `otel-collector` lose their host ports (#4739). It restores the checkout and changes nothing. Confirm those two are the only services listed, then re-run with `--accept-port-change`. `--check` does not report this. Tell the user that any host-side monitor on `:8686`, `:8889` or `:13133` goes dark afterwards.
 - **Target v1.1.0 or later:** three migrations (`0125`–`0127`); a later rollback needs the pre-update database restored first (`/rollback`). The platform default model becomes Claude Sonnet 5.5 on an install that never saved one (#4758) — ask the user whether to save the current default in Settings first.
 - **Target v1.1.1:** eight more migrations (`0128`–`0135`) and **no release candidate was cut** — take the step 5 backup without exception. `TRINITY_ALLOW_SQLITE` is retired (#5236): a SQLite install must be copied (2a-bis) and cannot stay on SQLite. People seated on an agent get it in full by default after the upgrade (#5217): ask the user, and if that reach is not wanted turn the switch off per agent first (Settings › Guardrails, or `PUT /api/agents/{n}/guardrails {"primary_reach": false}` from a signed-in session; the key is accepted only once the target is running, so do it right after step 11 otherwise).
+- **Target v1.1.2:** one more migration (`0136`) and again **no release candidate** — take the step 5 backup. No `.env` or compose key changes. Before starting, list OpenCode agents whose `.env` sets a provider address (`OPENCODE_PROVIDER_<ID>_BASE_URL`, `_NPM`, `OPENCODE_OLLAMA_BASE_URL`): after the update that line is ignored and those turns are refused until the owner enters the provider under the agent's Settings → General → "Your own model provider" (#5428). On a dev-compose install (plain `start.sh`), run `docker compose up -d -V --no-deps frontend` once after the update so the frontend takes the new packages.
 
 ### 2b. Pre-check `CREDENTIAL_ENCRYPTION_KEY` (v0.9.5, ent#435)
 
@@ -213,7 +214,7 @@ Adoption rules (v0.9.0, #1809 / #1860 / #1816): a **cold stop → start** of an 
 
 **Past v1.0.0 (v1.0.5) the image moves to Node 24** (#3886) and pins the routing env (ent#1001), forces Gemini usage stats off (ent#986), raises the default turn limit to 200 (ent#471), refuses nested `claude`/`codex`/`gemini` on gated agents (ent#1002), spawns non-owner turns with auto-memory off (#4156) and protects `setup.sh` from the orphan sweep (#4002). After the wave expect one `[startup] Node major changed (20 -> 24): cleared the npx cache` per agent; tell the user to run `npm rebuild` in any project `node_modules` that holds native addons, and that any proxy or base-URL keys in an agent's `.env` are now ignored (set them on the container instead). Pins still unchanged; no new `/health` fields. The scheduler image also moves to APScheduler 3.11.3 (#3940, DST infinite loop) — a source build gets it from step 8.
 
-**v1.1.0 and v1.1.1 each bring a new image, and upstream says to stop and start every agent after either.** v1.1.0: Claude Code `2.1.322` (#4637), `opencode-ai@1.18.32`, no shell line from a skill or command (#4929), uploaded documents kept out of the agent's repository (#4753), the guardrail-event forwarder (#4425), and a container that ends when its agent server dies (#4811 — a crash now shows as a restarting container). v1.1.1: Claude Code `2.1.355` (#5404; the 5.6 models need ≥ 2.1.354), owner-tier rules for the files an agent runs (#5278 / #5312), conversations kept out of the repository and untracked files kept on the agent (#5442), `PYTHONPATH` without an empty entry (#5257 — a script that imported from its start folder needs a change). `gemini-cli@0.62.0`, `@openai/codex@0.147.0` and Node 24 are unchanged. After the wave: `docker inspect -f '{{index .Config.Labels "trinity.claude-code-version"}}' agent-x` prints the new pin, and `docker exec agent-x test -f /etc/claude-code/managed-settings.d/55-skill-shell.json`.
+**v1.1.0, v1.1.1 and v1.1.2 each bring a new image, and upstream says to stop and start every agent after any of them.** v1.1.2: the process clean-up no longer ends the agent's own server mid-turn (#5494), start steps survive that clean-up (#5418), `/app` is root-owned (#5427), Trinity's own git runs no repository hook (#5434), more owner-tier files and Codex login files kept out of the repository (#5435 / #5505 / #5506); pins unchanged. v1.1.0: Claude Code `2.1.322` (#4637), `opencode-ai@1.18.32`, no shell line from a skill or command (#4929), uploaded documents kept out of the agent's repository (#4753), the guardrail-event forwarder (#4425), and a container that ends when its agent server dies (#4811 — a crash now shows as a restarting container). v1.1.1: Claude Code `2.1.355` (#5404; the 5.6 models need ≥ 2.1.354), owner-tier rules for the files an agent runs (#5278 / #5312), conversations kept out of the repository and untracked files kept on the agent (#5442), `PYTHONPATH` without an empty entry (#5257 — a script that imported from its start folder needs a change). `gemini-cli@0.62.0`, `@openai/codex@0.147.0` and Node 24 are unchanged. After the wave: `docker inspect -f '{{index .Config.Labels "trinity.claude-code-version"}}' agent-x` prints the new pin, and `docker exec agent-x test -f /etc/claude-code/managed-settings.d/55-skill-shell.json`.
 
 After the wave:
 
@@ -331,7 +332,7 @@ After step 11, check and tell the user (full detail: CLAUDE.md → Update Trinit
 ```
 
 Tell the user:
-- **Stop and start every agent** (step 8b) — both releases change the agent image; the #4483 alert names the agents still on the old one.
+- **Stop and start every agent** (step 8b) — each of these releases changes the agent image; the #4483 alert names the agents still on the old one.
 - **Default model** (v1.1.0): scheduled runs of agents with no model of their own move to Claude Sonnet 5.5 unless a platform default was saved. An agent that ran a chat turn before the update keeps that turn's model as its own (#5077) — set it by hand if it should follow the default.
 - **Sign-in codes** (v1.0.6): never in the backend log on prod or hosted; with no working email provider the Login page points at Admin Login. Configure Resend or SMTP.
 - **Skills** (v1.1.0): shell lines inside skills and custom commands no longer run on the new image; a skill that relied on one needs a change.
@@ -340,7 +341,8 @@ Tell the user:
 - **Tunnel** (v1.1.1): Cloudflare path rules must be anchored — list in the v1.1.1 notes.
 - **Provisioned hosts** (v1.1.0): `sudo systemctl restart trinity-docker-firewall` applies the new rules now; a container that reached another through a host-published port loses that path.
 - **Skills library** (v1.1.1): an untouched default source moved to `v0.5.5` and re-injected the fleet; hold with `TRINITY_DEFAULT_SKILL_SOURCE_REF`.
-- **Enterprise instances**: pin `0487dbc` at v1.1.0, `12f289c` at v1.1.1.
+- **v1.1.2**: OpenCode agents with a provider address in `.env` need the owner to set it in the agent's settings (2a-ter). File mentions expand only in the owner's or an admin's own words. Trinity's sync, pull and push run no repository git hook and upload no git-lfs files. Codex login files leave the repository index at the next start or Push — earlier commits keep them, so check those repositories and replace any login found. `allowed_tools_enforcement` stays off unless an admin turns it on. Dev-compose installs: recreate the frontend once (2a-ter).
+- **Enterprise instances**: pin `0487dbc` at v1.1.0, `12f289c` at v1.1.1, `f14ae80` at v1.1.2.
 - **Rollback** from here needs the database restored first (`/rollback`).
 
 ### 9. Restart Services (source build only)
@@ -382,7 +384,8 @@ SCHED=$(./scripts/run.sh "sudo docker inspect trinity-scheduler --format='{{.Sta
 ./scripts/run.sh "sudo docker logs trinity-backend --tail 500 2>&1 | grep -E 'ent#435|MissingEncryptionKeyError' | tail -3"
 # PostgreSQL only: exactly ONE alembic head. Two ⇒ `upgrade head` applied nothing (0043/0044 fork; 0045 merges).
 # Expected head: 0100_admin_email_not_username at v1.0.0; 0124_execution_continues_execution_id at v1.0.5 and v1.0.6;
-#                0127_operator_queue_raise_history at v1.1.0; 0135_slack_sign_ins at v1.1.1.
+#                0127_operator_queue_raise_history at v1.1.0; 0135_slack_sign_ins at v1.1.1;
+#                0136_agent_ownership_opencode_provider at v1.1.2.
 # v1.1.0+ (#4809): /health answers 503 "unhealthy" with a migrations block while the schema is behind — give the boot time to migrate before calling it failed.
 ./scripts/run.sh "sudo docker exec trinity-backend alembic heads 2>/dev/null || echo '(sqlite — n/a)'"
 # #4175 (v1.0.5): a refused SQLite boot shows as a restart-looping backend with this line

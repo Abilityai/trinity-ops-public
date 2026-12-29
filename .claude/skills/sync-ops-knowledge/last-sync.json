@@ -1,21 +1,20 @@
 {
-  "last_commit": "43b813aae30b181966227350e47f5f51824f059f",
-  "dev_tip": "5d7823b006e63d8d3a1ffe67fbfa88834a375ce7",
-  "last_sync_date": "2026-12-25",
-  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/main 43b813aae = Release v1.1.1; origin/dev 5d7823b00, trees identical; tags v1.0.5 87e21ffab, v1.0.6 7acd06d62, v1.1.0 8b1a8653e, v1.1.1 43b813aae)",
-  "baseline_before": "6b971f6f2 (2026-11-17 sync, v1.0.5-rc4)",
-  "commits_reviewed": 450,
-  "note": "No argument. 450 non-merge commits (387 non-trivial) 6b971f6f2..origin/dev, four releases. Read docs/releases/1.0.6.md, 1.1.0.md, 1.1.1.md in full, then four parallel research agents (install/deploy, agent image + runtimes, platform ops surfaces, verification of the runbook). Nothing live-tested. User approved 'docs only': scripts/*.sh, README.md and provision/*.md were left untouched. Public-repo rule from the user for new text: describe changed behaviour and operator action only; no private issue numbers. Next dev sync ranges from dev_tip.",
+  "last_commit": "fdab42e5ffce07806794ef722171d50cb663a1e5",
+  "dev_tip": "8d28e6c70f8d4c2bec1330bd9d22719f1f1bba07",
+  "last_sync_date": "2026-12-29",
+  "instance_used": "local (~/Dropbox/trinity/trinity, git objects only: origin/main fdab42e5f = Release v1.1.2 = tag v1.1.2; origin/dev 8d28e6c70, trees identical)",
+  "baseline_before": "5d7823b00 (2026-12-25 sync, v1.1.1 dev tip)",
+  "commits_reviewed": 32,
+  "note": "No argument. 32 non-merge commits (29 non-trivial) 5d7823b00..origin/dev, one release (v1.1.2). Reviewed in the main context: docs/releases/1.1.2.md in full, compose/.env.example/config.py diff (empty), migrations, added route decorators, MCP tool names (none added), base-image diff stat, and the commit bodies of the 12 ops-relevant PRs. Nothing live-tested. No interactive approval was possible in this session: edits were applied uncommitted, in the 'docs only' scope approved at the previous sync, for review via git diff. Public-repo rule applied to new text. Next dev sync ranges from dev_tip.",
   "changes_applied": [
-    "CLAUDE.md: v1.0.5 block header (final tag, no rc caveat); new upgrade-note blocks for v1.0.6, v1.1.0, v1.1.1",
-    "CLAUDE.md: Service Architecture ports (vector, scheduler, redis), /health and /health/ready, v1.1.x API recipes, guardrail_events / slack_sign_ins tables and v1.1.x columns, new security subsection, new troubleshooting section and stale-image list, 9 env rows, TRINITY_ALLOW_SQLITE retired, TRINITY_DEFAULT_SYSTEM_MANIFEST semantics, skills pin v0.5.5, four reserved alert prefixes, firewall and tunnel notes",
-    "CLAUDE.md fixes that predate the range: act-as example path, MCP key mint route, Sharing panel wording, email-code-in-log statement",
-    "update SKILL: 2a-ter pre-checks, v1.1.x image paragraph, 8g notices, Alembic heads, enterprise pins",
-    "rollback SKILL: rolling back from v1.1.x; diagnose SKILL: database detection no longer falls into the SQLite branch when the backend reports nothing; status / rebuild-agent SKILL: /health body is 'healthy'; migrate-to-postgres SKILL 1.5: scope note"
+    "CLAUDE.md: v1.1.2 upgrade-notes block (12 items); v1.1.1 header no longer says latest",
+    "CLAUDE.md: v1.1.2 API recipes (opencode-provider, allowed_tools_enforcement, health history buckets, connect codes), agent_ownership.opencode_provider column and Alembic 0136, three security bullets, nine troubleshooting rows, v1.1.2 stale-image list, DigitalOcean default tag",
+    "update SKILL: 2a-ter v1.1.2 pre-checks, image paragraph, post-update notices, Alembic head, enterprise pin f14ae80",
+    "rollback SKILL: rolling back from v1.1.2 (migration 0136)"
   ],
   "changes_skipped": [
-    "scripts/update.sh, scripts/backup.sh, scripts/status.sh, README.md, provision/digitalocean.md — user chose docs only; fixes listed to the user",
-    "UI-only changes, the hosted-gateway assistant and first-session flow, enterprise workflow tools (one-line mention only), Projects changes",
-    "Unverified by the research and therefore left out: detail of #4783, #5280, #5282, #5032; whether Slack DM sign-in obeys the email-login switch"
+    "scripts/*.sh, README.md, provision/*.md — docs-only scope carried over from the previous sync",
+    "UI-only changes (Grid departments, Schedules tab control, assistant wording), test and refactor commits, enterprise module contents",
+    "Not verified in code and therefore stated only as the release doc states them: the 24-hour duplicate-reminder window, request body of POST /api/mcp/connect (left undocumented; the coding agent follows /api/mcp/connect/instructions)"
   ]
 }
